@@ -1,0 +1,16 @@
+{
+  "name": "car-compare",
+  "version": "0.1.0",
+  "description": "Compare used cars listed on sgcarmart and Carousell side by side",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "build:companion": "node scripts/build-companion.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

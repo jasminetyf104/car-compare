@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101828" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Car Compare" />
+  <title>Car Compare SG</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101828'/%3E%3Cpath d='M14 38l5-11a6 6 0 0 1 5.5-3.5h15A6 6 0 0 1 45 27l5 11v7a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-2H21v2a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z' fill='%23ff6a3d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Sign-in: shown instead of the app when this server has accounts and you're signed out -->
+  <div id="auth" class="auth" hidden>
+    <div class="auth-inner">
+      <div class="auth-brand">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 38l5-11a6 6 0 0 1 5.5-3.5h15A6 6 0 0 1 45 27l5 11v7a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-2H21v2a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/></svg></span>
+        <h1>Car Compare</h1>
+        <p>Used cars from sgcarmart and Carousell, with the real monthly cost of each.</p>
+      </div>
+      <form id="auth-form" class="auth-card" novalidate>
+        <div class="auth-switch" role="tablist" aria-label="Sign in or join">
+          <button type="button" role="tab" data-mode="signin">Sign in</button>
+          <button type="button" role="tab" data-mode="join">Join with an invite</button>
+        </div>
+        <h2 id="auth-title">Sign in</h2>
+        <p id="auth-lead" class="auth-lead"></p>
+        <label data-for="join setup">Your name <input name="name" autocomplete="name" maxlength="60" placeholder="e.g. Jasmine" /></label>
+        <label>Email <input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required /></label>
+        <label>Password
+          <span class="pw-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="8" /><button type="button" class="pw-show" aria-label="Show password">Show</button></span>
+          <small data-for="join setup">At least 8 characters.</small>
+        </label>
+        <label data-for="join">Invite code <input name="invite" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. K7PQ-3MXA" /></label>
+        <label data-for="setup" id="setup-code-field">Setup code <input name="setup" autocomplete="off" spellcheck="false" />
+          <small>The SETUP_CODE you set on the server. It stops anyone else becoming the admin.</small></label>
+        <p class="auth-error" id="auth-error" role="alert" hidden></p>
+        <button class="btn primary block" type="submit" id="auth-submit">Sign in</button>
+        <p class="auth-foot" data-for="signin">Forgot your password? Ask the person who invited you to reset it.</p>
+        <p class="auth-foot" data-for="join">No code? Ask a friend who already uses Car Compare to send you one.</p>
+      </form>
+    </div>
+  </div>
+
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M14 38l5-11a6 6 0 0 1 5.5-3.5h15A6 6 0 0 1 45 27l5 11v7a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-2H21v2a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/></svg>
+        </span>
+        <div>
+          <h1>Car Compare</h1>
+          <p>Used cars from sgcarmart and Carousell · <a class="companion-link" href="https://claude.ai/artifact/TBoKCuy6PB9YreqPn93GBz" target="_blank" rel="noopener">Phone companion</a></p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button role="tab" data-tab="search" class="active" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Search</span>
+        </button>
+        <button role="tab" data-tab="compare" aria-label="Compare">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/></svg><span>Compare</span><b id="count" hidden>0</b>
+        </button>
+        <button role="tab" data-tab="market" aria-label="Market">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/></svg><span>Market</span>
+        </button>
+        <button role="tab" data-tab="alerts" aria-label="Alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Alerts</span><b id="alert-count" hidden>0</b>
+        </button>
+      </nav>
+      <button type="button" class="account-btn" id="account-btn" hidden aria-haspopup="dialog" aria-label="Your account"><span id="account-initial">?</span></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= SEARCH ================= -->
+    <section id="tab-search" class="tab active">
+      <form id="search-form" class="search-card">
+        <div class="search-field">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Search a model, e.g. Honda Vezel" autocomplete="off" autocapitalize="off" spellcheck="false" required
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-suggest" />
+          <ul id="q-suggest" class="suggest" role="listbox" aria-label="Suggestions" hidden></ul>
+        </div>
+        <div class="budget-head">
+          <span class="budget-label">Budget</span>
+          <div class="seg" role="radiogroup" aria-label="Budget type">
+            <label><input type="radio" name="budget" value="price" checked /><span>Car price</span></label>
+            <label><input type="radio" name="budget" value="monthly" /><span>Monthly</span></label>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="price-range" id="price-range">
+            <input id="min" type="number" inputmode="numeric" placeholder="Min S$" aria-label="Minimum price" />
+            <span>–</span>
+            <input id="max" type="number" inputmode="numeric" placeholder="Max S$" aria-label="Maximum price" />
+          </div>
+          <div class="price-range" id="monthly-range" hidden>
+            <span class="unit-in"><i>S$</i><input id="min-mth" type="number" inputmode="numeric" placeholder="Min" aria-label="Minimum per month" /><i>/mth</i></span>
+            <span>–</span>
+            <span class="unit-in"><i>S$</i><input id="max-mth" type="number" inputmode="numeric" placeholder="Max" aria-label="Maximum per month" /><i>/mth</i></span>
+          </div>
+          <div class="chips" id="source-chips" role="group" aria-label="Sites to search">
+            <label class="chip sgcarmart"><input type="checkbox" name="src" value="sgcarmart" checked /><span>sgcarmart</span></label>
+            <label class="chip carousell"><input type="checkbox" name="src" value="carousell" checked /><span>Carousell</span></label>
+          </div>
+        </div>
+        <div id="monthly-options" class="monthly-options" hidden>
+          <label class="switch">
+            <input type="checkbox" id="include-running" />
+            <span class="track" aria-hidden="true"></span>
+            <span>Include insurance &amp; road tax</span>
+          </label>
+          <p id="budget-note" class="budget-note"></p>
+        </div>
+        <div class="search-actions">
+          <button class="btn filter-btn" type="button" id="open-filters" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+            <span id="filter-label">Filters</span> <b id="filter-count" hidden>0</b>
+          </button>
+          <button class="btn primary" type="submit">Search all sites</button>
+        </div>
+      </form>
+
+      <div class="quick-add">
+        <form id="import-form" class="link-form">
+          <input id="import-url" type="url" placeholder="Or paste a listing link" />
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <button id="manual-btn" class="btn ghost" type="button">+ Enter a car by hand</button>
+      </div>
+
+      <div id="status" class="status" aria-live="polite"></div>
+
+      <div class="save-row" id="save-row" hidden>
+        <span id="save-text">Track this search: it reruns daily and builds a price history.</span>
+        <span class="save-actions">
+          <button class="btn small" id="watch-search" type="button">🔔 Watch</button>
+          <button class="btn small" id="save-search" type="button">☆ Save search</button>
+        </span>
+      </div>
+      <div class="toolbar" id="results-toolbar" hidden>
+        <span id="results-count"></span>
+        <div class="seg view-toggle" role="radiogroup" aria-label="Show results as">
+          <label title="Cards"><input type="radio" name="view" value="cards" checked /><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><i>Cards</i></span></label>
+          <label title="List"><input type="radio" name="view" value="list" /><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><i>List</i></span></label>
+        </div>
+        <select id="sort" aria-label="Sort results">
+          <option value="price">Lowest price</option>
+          <option value="monthly">Lowest monthly</option>
+          <option value="depreciation">Lowest depreciation</option>
+          <option value="mileage">Lowest mileage</option>
+          <option value="coeYearsLeft">Most COE left</option>
+          <option value="posted">Newest listings</option>
+        </select>
+      </div>
+      <div class="filter-bar" id="filter-chips" role="region" aria-label="Filters on" aria-live="polite"></div>
+      <ul id="results" class="results"></ul>
+
+      <div id="empty-search" class="empty">
+        <h2>Find the right used car, not just the cheapest</h2>
+        <p class="muted">Search sgcarmart and Carousell at once and see what each car really costs you every month.</p>
+        <ol class="steps-intro">
+          <li><span><b>Search a model</b> on sgcarmart and Carousell, by price or by what you can pay each month.</span></li>
+          <li><span><b>Add cars to Compare</b> to see depreciation, loan, road tax and insurance side by side.</span></li>
+          <li><span><b>Watch a model</b> and get a phone alert when a match is listed or a price drops.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ================= COMPARE ================= -->
+    <section id="tab-compare" class="tab">
+      <div id="compare-empty" class="empty">
+        <h2>Nothing to compare yet</h2>
+        <p>Add two or more cars from Search, from a listing link, or by hand.</p>
+      </div>
+
+      <div id="compare-body" hidden>
+        <div class="compare-actions">
+          <button class="btn small" id="share-compare" type="button"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span> Share comparison</button>
+        </div>
+        <details class="panel" id="assumptions">
+          <summary>
+            <span>Your assumptions</span>
+            <small id="assumptions-summary"></small>
+          </summary>
+          <form id="settings-form" class="settings-grid">
+            <label>Driving per year <span class="unit-in"><input name="annualKm" type="number" inputmode="numeric" /><i>km</i></span></label>
+            <label>Petrol price <span class="unit-in"><i>S$</i><input name="fuelPrice" type="number" step="0.01" /><i>/L</i></span></label>
+            <label>Loan amount
+              <select name="loanPct">
+                <option value="max">Max allowed (60–70%)</option>
+                <option value="50">50%</option><option value="40">40%</option><option value="30">30%</option><option value="0">No loan (cash)</option>
+              </select>
+            </label>
+            <label>Interest (flat) <span class="unit-in"><input name="interestRate" type="number" step="0.01" /><i>% p.a.</i></span></label>
+            <label>Loan tenure <span class="unit-in"><input name="loanYears" type="number" min="1" max="7" /><i>yrs</i></span></label>
+            <label>Parking <span class="unit-in"><i>S$</i><input name="parkingPerMonth" type="number" /><i>/mth</i></span></label>
+            <label>Workshop
+              <select name="workshop"><option value="independent">Independent workshop</option><option value="dealer">Authorised dealer (~35% more)</option></select>
+            </label>
+            <label>Your maintenance budget <span class="unit-in"><i>S$</i><input name="maintenanceOverride" type="number" placeholder="estimate" /><i>/yr</i></span></label>
+            <label>Your insurance quote <span class="unit-in"><i>S$</i><input name="insuranceOverride" type="number" placeholder="estimate" /><i>/yr</i></span></label>
+            <label>Electricity (EVs) <span class="unit-in"><i>S$</i><input name="electricityPrice" type="number" step="0.01" /><i>/kWh</i></span></label>
+            <button type="button" id="reset-settings" class="btn ghost small">Reset to defaults</button>
+          </form>
+        </details>
+
+        <div id="verdicts" class="verdicts"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Cost to own, per month</h2>
+            <small>Depreciation + loan interest + running costs</small>
+          </div>
+          <div id="cost-bars" class="cost-bars"></div>
+          <div id="cost-legend" class="legend"></div>
+        </div>
+
+        <div class="table-wrap"><table id="compare-table"></table></div>
+        <p class="footnote">
+          <span class="est-tag">est.</span> marks figures the app worked out because the listing didn't state them.
+          Road tax and PARF follow LTA's current rules; loan limits follow MAS rules. Insurance is a rough guide only, so get a quote.
+        </p>
+      </div>
+    </section>
+    <!-- ================= MARKET ================= -->
+    <section id="tab-market" class="tab">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>COE premiums</h2>
+          <div class="seg" role="radiogroup" aria-label="Time range">
+            <label><input type="radio" name="coe-range" value="1" /><span>1Y</span></label>
+            <label><input type="radio" name="coe-range" value="3" checked /><span>3Y</span></label>
+            <label><input type="radio" name="coe-range" value="5" /><span>5Y</span></label>
+            <label><input type="radio" name="coe-range" value="0" /><span>All</span></label>
+          </div>
+        </div>
+        <div id="coe-tiles" class="tiles"></div>
+        <div id="coe-chart" class="chart" role="img" aria-label="COE premium over time for Category A and B"></div>
+        <div class="legend" id="coe-legend"></div>
+        <details class="table-view">
+          <summary><span class="plain">Show as a table</span></summary>
+          <div class="mini-table-wrap"><table id="coe-table" class="mini"></table></div>
+        </details>
+        <p class="footnote">Cat A: cars up to 1,600 cc and 97 kW (130 bhp). Cat B: bigger or more powerful cars. Source: LTA via data.gov.sg, updated after every bidding exercise.</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Saved searches</h2>
+          <small>Rerun daily while the app is running on your Mac</small>
+        </div>
+        <ul id="saved-list" class="saved-list"></ul>
+        <p id="saved-empty" class="muted">No saved searches yet. Search for a model, then tap <b>☆ Save search</b>.</p>
+      </div>
+
+      <div id="market-detail" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h2 id="md-title"></h2>
+            <small id="md-sub"></small>
+          </div>
+          <div id="md-tiles" class="tiles"></div>
+          <p class="footnote">"Left the market" means a car stopped appearing in this search for at least 3 days and 2 reruns. Most will have sold, but some are just withdrawn, and the price shown is the last asking price, not what it sold for.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Asking price by registration year</h2><small>Cars listed now</small></div>
+          <div id="md-years"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Recently left the market</h2><small>Probably sold</small></div>
+          <ul id="md-gone" class="hist-list"></ul>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Biggest price drops</h2><small>Still listed</small></div>
+          <ul id="md-drops" class="hist-list"></ul>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Dealer auction prices</h2>
+            <button class="btn small" id="md-refresh" type="button">Refresh from Quotz</button>
+          </div>
+          <p class="muted small-text">Real final bids from Quotz, sgcarmart's auction site where owners sell to dealers. These are trade prices, so expect retail asking prices to be higher.</p>
+          <div id="md-auctions"></div>
+        </div>
+      </div>
+    </section>
+    <!-- ================= ALERTS ================= -->
+    <section id="tab-alerts" class="tab">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Your watches</h2>
+          <button class="btn primary small" id="new-watch" type="button">+ New watch</button>
+        </div>
+        <ul id="watch-list" class="saved-list"></ul>
+        <p id="watch-empty" class="muted">No watches yet. Add one for a model you want, with your budget and must-haves, and you'll be alerted when a matching car is listed or a price drops.</p>
+      </div>
+
+      <details class="panel" id="notify-panel">
+        <summary><span class="bell">Where to send alerts</span><small id="notify-summary"></small></summary>
+        <div class="notify-body">
+          <div class="channel">
+            <label class="switch"><input type="checkbox" id="ntfy-enabled" /><span class="track"></span><span>Phone notifications (ntfy)</span></label>
+            <ol class="steps">
+              <li>Install the free <b>ntfy</b> app (App Store or Google Play). No account needed.</li>
+              <li>In the app, tap <b>+</b> and subscribe to this topic:
+                <div class="copy-row"><code id="ntfy-topic"></code><button class="btn small" type="button" id="copy-topic">Copy</button></div>
+              </li>
+              <li>Turn on the switch above and tap <b>Send test</b>.</li>
+            </ol>
+            <p class="muted small-text">The topic name is your private key: anyone who knows it could read your alerts, so don't share it.</p>
+          </div>
+          <div class="channel">
+            <label class="switch"><input type="checkbox" id="tg-enabled" /><span class="track"></span><span>Telegram</span></label>
+            <div class="tg-fields">
+              <label>Bot token <input id="tg-token" autocomplete="off" placeholder="from @BotFather" /></label>
+              <label>Chat ID <input id="tg-chat" inputmode="numeric" placeholder="your chat id" /></label>
+            </div>
+            <p class="muted small-text">Create a bot with @BotFather, send it any message, then get your chat ID from @userinfobot.</p>
+          </div>
+          <div class="channel" id="mac-channel">
+            <label class="switch"><input type="checkbox" id="mac-enabled" /><span class="track"></span><span>Pop-ups on this Mac</span></label>
+          </div>
+          <div class="test-row">
+            <button class="btn" id="notify-save" type="button">Save</button>
+            <button class="btn primary" id="notify-test" type="button">Send test</button>
+            <span id="notify-result" class="muted small-text"></span>
+          </div>
+          <p class="muted small-text">Alerts are sent by the app on your Mac, so it needs to be running (and awake) for them to arrive.</p>
+        </div>
+      </details>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Alerts</h2>
+          <button class="btn ghost small" id="mark-read" type="button">Mark all read</button>
+        </div>
+        <ul id="alert-list" class="alert-list"></ul>
+        <p id="alert-empty" class="muted">No alerts yet.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="compare-bar" class="compare-bar" hidden>
+    <span id="compare-bar-text"></span>
+    <button class="btn primary small" id="compare-bar-go">Compare →</button>
+  </div>
+
+  <!-- ================= EDIT DIALOG ================= -->
+  <dialog id="edit-dialog">
+    <form id="edit-form" method="dialog">
+      <header class="dialog-head">
+        <h2 id="edit-title">Edit car</h2>
+        <button value="cancel" formnovalidate class="icon-btn" aria-label="Close">✕</button>
+      </header>
+      <div class="dialog-body">
+        <fieldset>
+          <legend>Basics</legend>
+          <label class="full">Title <input name="title" required /></label>
+          <label class="full">Listing link <input name="url" type="url" /></label>
+          <label>Price S$ <input name="price" type="number" inputmode="numeric" /></label>
+          <label>Reg date <input name="regDate" type="date" /></label>
+          <label>COE left (yrs) <input name="coeYearsLeft" type="number" step="0.01" /></label>
+          <label>Mileage km <input name="mileage" type="number" inputmode="numeric" /></label>
+          <label>Owners <input name="owners" type="number" inputmode="numeric" /></label>
+          <label>Depreciation S$/yr <input name="depreciation" type="number" inputmode="numeric" placeholder="auto" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Value &amp; taxes</legend>
+          <label>OMV S$ <input name="omv" type="number" inputmode="numeric" /></label>
+          <label>ARF S$ <input name="arf" type="number" inputmode="numeric" /></label>
+          <label>PARF rebate S$ <input name="parf" type="number" inputmode="numeric" placeholder="auto from ARF" /></label>
+          <label>COE paid S$ <input name="coePaid" type="number" inputmode="numeric" /></label>
+          <label>Insurance quote S$/yr <input name="insurance" type="number" inputmode="numeric" placeholder="estimate" /></label>
+          <label>Maintenance S$/yr <input name="maintenance" type="number" inputmode="numeric" placeholder="estimate" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Specs</legend>
+          <label>Fuel
+            <select name="fuelType"><option value="">—</option><option>Petrol</option><option>Hybrid</option><option>Electric</option><option>Diesel</option></select>
+          </label>
+          <label>Gearbox
+            <select name="transmission"><option value="">—</option><option>Auto</option><option>Manual</option></select>
+          </label>
+          <label>Engine cc <input name="engineCc" type="number" inputmode="numeric" /></label>
+          <label>Power kW <input name="powerKw" type="number" step="0.1" /></label>
+          <label>Torque Nm <input name="torqueNm" type="number" /></label>
+          <label>0–100 km/h (s) <input name="accel" type="number" step="0.1" /></label>
+          <label>Fuel economy km/L <input name="fuelEconomy" type="number" step="0.1" /></label>
+          <label>Body type <input name="vehicleType" placeholder="SUV, sedan…" /></label>
+          <label>Seats <input name="seats" type="number" /></label>
+          <label>Kerb weight kg <input name="curbWeight" type="number" /></label>
+          <label>Year made <input name="manufactured" type="number" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Notes</legend>
+          <label class="full"><textarea name="notes" rows="3" placeholder="Viewing date, dealer name, things to check…"></textarea></label>
+        </fieldset>
+      </div>
+      <footer class="dialog-foot">
+        <button value="cancel" formnovalidate class="btn ghost">Cancel</button>
+        <button value="save" class="btn primary">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="watch-dialog">
+    <form id="watch-form" method="dialog">
+      <header class="dialog-head">
+        <h2 id="watch-title">New watch</h2>
+        <button value="cancel" formnovalidate class="icon-btn" aria-label="Close">✕</button>
+      </header>
+      <div class="dialog-body">
+        <fieldset>
+          <legend>What to look for</legend>
+          <label class="full">Car model <input name="q" required placeholder="e.g. Honda Vezel" list="model-list" autocomplete="off" /></label>
+          <datalist id="model-list"></datalist>
+          <label class="full">Name (optional) <input name="name" placeholder="e.g. Vezel for the family" /></label>
+          <div class="full chips" id="watch-sources"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Budget</legend>
+          <label>Min price S$ <input name="minPrice" type="number" inputmode="numeric" /></label>
+          <label>Max price S$ <input name="maxPrice" type="number" inputmode="numeric" /></label>
+          <label>Max per month S$ <input name="maxMonthly" type="number" inputmode="numeric" placeholder="optional" /></label>
+          <label class="switch inline"><input type="checkbox" name="includeRunning" /><span class="track"></span><span>Monthly includes insurance &amp; road tax</span></label>
+          <label>Max depreciation S$/yr <input name="maxDepreciation" type="number" inputmode="numeric" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Must-haves</legend>
+          <label>Max mileage km <input name="maxMileage" type="number" inputmode="numeric" /></label>
+          <label>Min COE left (yrs) <input name="minCoeYears" type="number" step="0.5" /></label>
+          <label>Registered from (year) <input name="minRegYear" type="number" placeholder="e.g. 2020" /></label>
+          <label class="switch inline" id="watch-filters-row" hidden><input type="checkbox" name="useFilters" checked /><span class="track"></span><span id="watch-filters-text">Also use filters</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Alert me about</legend>
+          <label class="switch inline"><input type="checkbox" name="notifyNew" checked /><span class="track"></span><span>New matching cars</span></label>
+          <label class="switch inline"><input type="checkbox" name="notifyDrops" checked /><span class="track"></span><span>Price drops</span></label>
+          <label>Check every
+            <select name="everyHours"><option value="1">hour</option><option value="3">3 hours</option><option value="6" selected>6 hours</option><option value="12">12 hours</option><option value="24">day</option></select>
+          </label>
+        </fieldset>
+        <p class="muted small-text">The monthly limit uses your loan settings from Compare → Your assumptions.</p>
+      </div>
+      <footer class="dialog-foot">
+        <button value="cancel" formnovalidate class="btn ghost">Cancel</button>
+        <button value="save" class="btn primary">Save watch</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- car details -->
+  <dialog id="car-sheet" class="sheet" aria-labelledby="cs-title">
+    <div class="sheet-inner">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div><span id="cs-badge"></span><h2 id="cs-title"></h2></div>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body" id="cs-body"></div>
+      <div class="sheet-foot">
+        <button class="btn primary" id="cs-compare" type="button">Add to compare</button>
+        <button class="btn" id="cs-share" type="button">Share</button>
+        <a class="btn wide" id="cs-open" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:grid;place-items:center">Open listing</a>
+        <button class="btn ghost wide" id="cs-watch" type="button">🔔 Watch for cars like this</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- filters -->
+  <dialog id="filter-sheet" class="sheet" aria-labelledby="fs-title">
+    <form class="sheet-inner" id="filter-form" method="dialog">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="fs-title">Filters</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body filter-body">
+        <fieldset>
+          <legend>What matters to you</legend>
+          <div class="fchips" id="f-needs"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Fuel</legend>
+          <div class="fchips" id="f-power"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Body type</legend>
+          <div class="fchips" id="f-body"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Number of owners</legend>
+          <div class="fchips" id="f-owners" role="radiogroup" aria-label="Number of owners"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Condition</legend>
+          <div class="fgrid">
+            <label>Max mileage <span class="unit-in"><input name="maxMileage" type="number" inputmode="numeric" placeholder="any" /><i>km</i></span></label>
+            <label>COE left at least <span class="unit-in"><input name="minCoeYears" type="number" step="0.5" inputmode="decimal" placeholder="any" /><i>yrs</i></span></label>
+            <label>Registered from <span class="unit-in"><input name="minRegYear" type="number" inputmode="numeric" placeholder="any year" /></span></label>
+          </div>
+          <label class="switch inline" style="margin-top:12px"><input type="checkbox" name="autoOnly" /><span class="track" aria-hidden="true"></span><span>Automatic only</span></label>
+        </fieldset>
+        <p class="muted small-text" id="f-note">If a listing doesn't say something (owners, mileage, fuel…), the car stays in your results and is marked "not stated", so you don't miss it. Boot size, seats, body type and wheelchair access come from the model in general, since listings rarely say. Check the actual car before buying.</p>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn" type="button" id="f-clear">Clear all</button>
+        <button class="btn primary" type="submit" value="apply" id="f-apply">Show cars</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- share -->
+  <dialog id="share-sheet" class="sheet" aria-labelledby="sh-title">
+    <div class="sheet-inner">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="sh-title">Share</h2>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="share-preview" id="sh-preview"></div>
+        <div class="share-grid" id="sh-grid"></div>
+        <p class="share-note" id="sh-note"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="account-sheet" class="sheet" aria-labelledby="ac-title">
+    <div class="sheet-inner">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div><h2 id="ac-title">Your account</h2><p class="ac-email" id="ac-email"></p></div>
+        <button class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body" id="ac-body"></div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/costs.js"></script>
+  <script src="/account.js"></script>
+  <script src="/models.js"></script>
+  <script src="/filters.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

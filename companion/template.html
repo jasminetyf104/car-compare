@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Car Compare companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600&family=Roboto+Condensed:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+/* VOICE: a practical money tool for a car buyer standing in a showroom; calm, exact, no hype.
+   IDEA: Singapore roads: the asking price is a black number plate, actions are road-marking yellow.
+   PICTURE: the car list itself, each car headed by its plate price and its true monthly cost.
+   COLOUR and TYPE: asphalt ink, road yellow, kerb grey, signal green; Roboto Condensed for plates and figures, Fira Sans for text.
+   LAYOUT: one phone column, bottom tab bar (Cars, Compare, Costs), sheets for adding, details and sharing. */
+:root{color-scheme:light dark;
+--bg:light-dark(#eceef1,#101317);--surface:light-dark(#fff,#1a1e24);--surface-2:light-dark(#f5f6f8,#222830);
+--ink:light-dark(#1f2328,#eef0f3);--ink-2:light-dark(#3d444d,#c9ced6);--muted:light-dark(#5d6670,#9aa2ad);--line:light-dark(#dde1e6,#2d343e);
+--yellow:#f5c518;--yellow-soft:light-dark(#fff6d1,#3a3110);--amber:light-dark(#7a5200,#f5c518);--plate:#16181b;
+--good:light-dark(#e3f4ea,#12301f);--good-ink:light-dark(#1a7f4b,#6fdc9c);--bad-ink:light-dark(#b42318,#ff8a80);
+--r:14px;--font:"Fira Sans",-apple-system,"Segoe UI",sans-serif;--display:"Roboto Condensed","Arial Narrow",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#1f2328;color:#fff;padding:14px max(4vw,16px) 16px}
+.top-in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.mark{width:38px;height:38px;border-radius:9px;background:var(--yellow);display:grid;place-items:center;flex:none}
+.mark svg{width:26px;fill:#1f2328}
+.top h1{font-size:24px}
+.top p{margin:0;color:#aab2bd;font-size:13px}
+#sync{margin-left:auto;font-size:12.5px;color:#aab2bd;text-align:right}
+main{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 110px}
+.view{display:none}.view.on{display:block}
+</style>
+<header class="top">
+  <div class="top-in">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 38l5-11a6 6 0 0 1 5.5-3.5h15A6 6 0 0 1 45 27l5 11v7a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-2H21v2a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z"/></svg></span>
+    <div><h1>Car Compare</h1><p>Your shortlist, costs and sharing, anywhere</p></div>
+    <span id="sync">Loading…</span>
+  </div>
+</header>
+
+<style>
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.yellow{background:var(--yellow);border-color:var(--yellow);color:#1f2328}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2)}
+.btn.on{background:var(--good);border-color:transparent;color:var(--good-ink)}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14.5px}
+.btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.plate{display:inline-flex;align-items:baseline;gap:2px;background:var(--plate);color:#fff;border-radius:5px;padding:3px 9px 2px;font:700 23px/1.15 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85),inset 0 0 0 3px var(--plate);white-space:nowrap}
+.plate small{font-size:.6em;opacity:.8}
+.plate.lg{font-size:36px;padding:4px 12px 3px;border-radius:7px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;color:#fff;background:#5d6670}
+.tag.sgcarmart{background:#c8261d}.tag.carousell{background:#0d8a7d}.tag.motorist{background:#6741c0}.tag.carro{background:#1565d8}
+.muted{color:var(--muted)}.small{font-size:13.5px}
+.head-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 14px;flex-wrap:wrap}
+.head-row h2{font-size:28px}
+.note{font-size:13px;color:var(--muted);margin:14px 2px 0}
+</style>
+
+<main>
+<!-- ============ CARS ============ -->
+<section class="view on" id="v-cars" aria-labelledby="cars-h">
+  <style>
+  .cars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .car{background:var(--surface);border-radius:var(--r);padding:14px;box-shadow:0 1px 2px rgba(31,35,40,.08);display:grid;gap:8px;cursor:pointer;border:1px solid transparent}
+  .car:hover{border-color:var(--line)}
+  .car .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .car h3{font:600 16.5px/1.3 var(--font)}
+  .car .money{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .mth{font:700 20px/1.1 var(--display)}
+  .mth small{display:block;font:400 12.5px var(--font);color:var(--muted)}
+  .facts-line{font-size:14px;color:var(--ink-2)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .empty{background:var(--surface);border-radius:var(--r);padding:22px 18px;display:grid;gap:10px}
+  .empty h3{font-size:24px}
+  .empty ol{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)}
+  </style>
+  <div class="head-row">
+    <h2 id="cars-h">Your cars</h2>
+    <button class="btn yellow" id="add-btn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a car
+    </button>
+  </div>
+  <ul class="cars" id="cars"></ul>
+  <div class="empty" id="cars-empty" hidden>
+    <h3>Start your shortlist</h3>
+    <ol>
+      <li>Open a listing on sgcarmart or Carousell, select all its text and copy it.</li>
+      <li>Tap <b>Add a car</b> and paste. The price, registration, mileage and COE fill in by themselves.</li>
+      <li>Tick two or more cars for <b>Compare</b> to see what each really costs a month.</li>
+    </ol>
+  </div>
+  <p class="note">Shared links open the original listing. Photos and live search stay in the Mac app; this page can't read other websites.</p>
+</section>
+
+<!-- ============ COMPARE ============ -->
+<section class="view" id="v-compare" aria-labelledby="cmp-h">
+  <style>
+  .verdicts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  .verdict{background:var(--surface);border-radius:12px;padding:12px 14px;border-left:4px solid var(--good-ink)}
+  .verdict small{display:block;color:var(--muted);font-size:13px}
+  .verdict b{display:block;font:700 24px/1.15 var(--display);white-space:nowrap}
+  .verdict span{font-size:13px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .panel{background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:14px}
+  .panel h3{font-size:20px;margin-bottom:10px}
+  .bars{display:grid;gap:12px}
+  .brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px}
+  .brow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .brow .tt{font:700 16px var(--display);white-space:nowrap}
+  .bar{grid-column:1/-1;display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--surface-2)}
+  .bar i{display:block;height:100%}.bar i+i{box-shadow:inset 2px 0 0 var(--surface)}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:5px;vertical-align:-1px}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--r);background:var(--surface)}
+  table{border-collapse:separate;border-spacing:0;font-size:14px;width:100%}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;min-width:132px}
+  tbody th{position:sticky;left:0;background:var(--surface);color:var(--muted);font-weight:600;font-size:13px;min-width:104px;max-width:112px;box-shadow:1px 0 0 var(--line)}
+  thead th{position:sticky;left:0;background:var(--surface);min-width:104px}
+  thead td{font-weight:600;line-height:1.3}
+  tr.sec th{background:var(--surface-2);color:var(--ink);font:700 15px var(--display)}tr.sec td{background:var(--surface-2)}
+  td.best{background:var(--good);color:var(--good-ink);font-weight:700}
+  td .sub{display:block;font-size:11.5px;color:var(--muted);font-weight:400}
+  td.best .sub{color:inherit;opacity:.8}
+  td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  </style>
+  <div class="head-row">
+    <h2 id="cmp-h">Compare</h2>
+    <button class="btn sm" id="share-all" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share comparison</button>
+  </div>
+  <div id="cmp-empty" class="empty" hidden><h3>Pick at least two cars</h3><p class="muted" style="margin:0">On Your cars, tap <b>Compare</b> on the ones you're deciding between.</p></div>
+  <div id="cmp-body">
+    <div class="verdicts" id="verdicts"></div>
+    <div class="panel"><h3>Cost to own, per month</h3><div class="bars" id="bars"></div><div class="legend" id="legend"></div></div>
+    <div class="scroll"><table id="table"></table></div>
+    <p class="note">Green marks the best figure in each row. Estimates use your settings under Costs; insurance is a rough guide until you enter a real quote.</p>
+  </div>
+</section>
+
+<!-- ============ COSTS (assumptions) ============ -->
+<section class="view" id="v-costs" aria-labelledby="costs-h">
+  <style>
+  .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:var(--surface);border-radius:var(--r);padding:16px}
+  .form label,.grid2 label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+  .form .full,.grid2 .full{grid-column:1/-1}
+  input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+  textarea{min-height:110px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink-2);box-shadow:0 0 0 3px color-mix(in srgb,var(--yellow) 45%,transparent)}
+  @media(max-width:420px){.form{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <div class="head-row"><h2 id="costs-h">Your costs</h2><button class="btn ghost sm" id="reset" type="button">Reset to defaults</button></div>
+  <form class="form" id="settings" autocomplete="off">
+    <label>Driving a year (km) <input name="annualKm" type="number" inputmode="numeric" /></label>
+    <label>Petrol price (S$/L) <input name="fuelPrice" type="number" step="0.01" inputmode="decimal" /></label>
+    <label>Loan amount
+      <select name="loanPct"><option value="max">Most allowed (60–70%)</option><option value="50">50%</option><option value="40">40%</option><option value="30">30%</option><option value="0">No loan, paying cash</option></select>
+    </label>
+    <label>Interest, flat (% a year) <input name="interestRate" type="number" step="0.01" inputmode="decimal" /></label>
+    <label>Loan length (years) <input name="loanYears" type="number" min="1" max="7" inputmode="numeric" /></label>
+    <label>Parking (S$ a month) <input name="parkingPerMonth" type="number" inputmode="numeric" /></label>
+    <label>Workshop <select name="workshop"><option value="independent">Independent workshop</option><option value="dealer">Authorised dealer (~35% more)</option></select></label>
+    <label>Your maintenance budget (S$ a year) <input name="maintenanceOverride" type="number" inputmode="numeric" placeholder="leave blank to estimate" /></label>
+    <label>Your insurance quote (S$ a year) <input name="insuranceOverride" type="number" inputmode="numeric" placeholder="leave blank to estimate" /></label>
+    <label>Electricity for EVs (S$/kWh) <input name="electricityPrice" type="number" step="0.01" inputmode="decimal" /></label>
+  </form>
+  <p class="note">Road tax follows LTA's formula, PARF follows the schedule for the car's registration date (including the February 2026 cut), and loans follow MAS limits: up to 70% of the price, or 60% if the car's OMV is above S$20,000, for up to 7 years and no longer than the COE left.</p>
+</section>
+
+</main>
+
+<!-- ============ bottom tab bar ============ -->
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding:5px 8px 7px}
+.nav-in{display:flex;gap:4px;width:100%;max-width:520px}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;color:var(--muted);text-decoration:none;font-size:12px;font-weight:600;position:relative;min-height:52px;justify-content:center}
+.nav a svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{color:var(--ink);background:var(--yellow-soft)}
+.nav b{position:absolute;top:3px;left:calc(50% + 7px);background:var(--yellow);color:#1f2328;border-radius:9px;font-size:10.5px;min-width:18px;line-height:18px;text-align:center;padding:0 4px}
+</style>
+<nav class="nav" aria-label="Sections"><div class="nav-in">
+  <a href="#cars" data-v="cars" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l1.6-4.4A2 2 0 0 1 8.5 9.3h7a2 2 0 0 1 1.9 1.3L19 15v3h-2v-1.5H7V18H5z"/><circle cx="8" cy="15" r=".6"/><circle cx="16" cy="15" r=".6"/></svg>Cars</a>
+  <a href="#compare" data-v="compare"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/></svg>Compare<b id="cmp-count" hidden>0</b></a>
+  <a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Costs</a>
+</div></nav>
+
+<!-- ============ sheets ============ -->
+<style>
+dialog.sheet{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:92vh;border-radius:18px 18px 0 0;background:var(--surface);color:var(--ink);box-shadow:0 -20px 50px -20px rgba(0,0,0,.45)}
+dialog.sheet[open]{animation:up .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:.5}}
+dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
+@media(min-width:700px){dialog.sheet{margin:auto;border-radius:18px}}
+.sh{display:flex;flex-direction:column;max-height:92vh}
+.sh-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px 18px 8px}
+.sh-head h2{font-size:24px}
+.x{border:0;background:var(--surface-2);width:38px;height:38px;border-radius:50%;cursor:pointer;flex:none;font-size:15px}
+.sh-body{overflow-y:auto;padding:2px 18px 16px}
+.sh-foot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.sh-foot .btn{flex:1}
+#detail .sh-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#detail .sh-foot .btn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#d-open{grid-column:1/-1;order:-1}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.paste{background:var(--surface-2);border-radius:12px;padding:12px;display:grid;gap:8px;margin-bottom:14px}
+.paste-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.found{font-size:13.5px;color:var(--good-ink);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:12px 0}
+.facts div{background:var(--surface);padding:9px 11px}
+.facts small{display:block;color:var(--muted);font-size:12px}
+.facts span{font-weight:600;white-space:nowrap}
+.brk{display:grid;gap:4px;font-size:14.5px}
+.brk div{display:flex;justify-content:space-between;gap:8px}
+.brk div span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.brk .tot{border-top:1px solid var(--line);padding-top:6px;font-weight:700}
+.share-prev{background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:14px;white-space:pre-line;max-height:160px;overflow:auto;margin-bottom:14px;color:var(--ink-2)}
+.share-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px}
+.share-grid a,.share-grid button{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-size:12.5px;font-weight:600;background:none;border:0;cursor:pointer;padding:2px 0}
+.share-grid .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;color:#fff}
+.share-grid .ic svg{width:25px;height:25px;fill:currentColor}
+.share-grid .ic.o{background:var(--surface-2);color:var(--ink)}
+.share-grid .ic.o svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;width:min(92vw,420px);justify-content:space-between;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);font-size:15px}
+.toast button{background:none;border:0;color:light-dark(#f5c518,#7a5200);font-weight:700;padding:6px 10px;cursor:pointer}
+</style>
+
+<dialog class="sheet" id="edit" aria-labelledby="edit-h"><form class="sh" id="edit-form" autocomplete="off">
+  <div class="sh-head"><h2 id="edit-h">Add a car</h2><button class="x" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="sh-body">
+    <div class="paste">
+      <label for="paste" style="font-weight:600;font-size:14px">Paste the listing's text (or a message shared from the Mac app)</label>
+      <textarea id="paste" placeholder="Select all the text on the listing page, copy, and paste it here"></textarea>
+      <div class="paste-acts">
+        <button class="btn sm" type="button" id="read-btn">Read details</button>
+        <button class="btn sm" type="button" id="ai-btn" hidden>Fill in with Claude</button>
+        <span class="found" id="found" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="grid2">
+      <label class="full">Car <input name="title" required placeholder="e.g. Honda Vezel 1.5A X" list="models" autocomplete="off" /></label>
+      <datalist id="models"></datalist>
+      <label class="full">Listing link <input name="url" type="url" inputmode="url" placeholder="https://…" /></label>
+      <label>Price (S$) <input name="price" type="number" inputmode="numeric" /></label>
+      <label>Registered <input name="regDate" type="date" /></label>
+      <label>COE left (years) <input name="coeYearsLeft" type="number" step="0.01" inputmode="decimal" placeholder="from reg date" /></label>
+      <label>Mileage (km) <input name="mileage" type="number" inputmode="numeric" /></label>
+      <label>Depreciation (S$/yr) <input name="depreciation" type="number" inputmode="numeric" placeholder="worked out" /></label>
+      <label>Owners <input name="owners" type="number" inputmode="numeric" /></label>
+      <label>Engine (cc) <input name="engineCc" type="number" inputmode="numeric" /></label>
+      <label>Power (kW) <input name="powerKw" type="number" step="0.1" inputmode="decimal" /></label>
+      <label>Fuel <select name="fuelType"><option value="">Not sure</option><option>Petrol</option><option>Hybrid</option><option>Electric</option><option>Diesel</option></select></label>
+      <label>Gearbox <select name="transmission"><option value="">Not sure</option><option>Auto</option><option>Manual</option></select></label>
+      <label>OMV (S$) <input name="omv" type="number" inputmode="numeric" /></label>
+      <label>ARF (S$) <input name="arf" type="number" inputmode="numeric" /></label>
+      <label>Insurance quote (S$/yr) <input name="insurance" type="number" inputmode="numeric" placeholder="estimate" /></label>
+      <label>Maintenance (S$/yr) <input name="maintenance" type="number" inputmode="numeric" placeholder="estimate" /></label>
+      <label>Fuel economy (km/L) <input name="fuelEconomy" type="number" step="0.1" inputmode="decimal" /></label>
+      <label class="full">Notes <textarea name="notes" style="min-height:70px" placeholder="Dealer, viewing time, things to check"></textarea></label>
+    </div>
+  </div>
+  <div class="sh-foot"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn yellow" type="submit">Save car</button></div>
+</form></dialog>
+
+<dialog class="sheet" id="detail" aria-labelledby="d-title"><div class="sh">
+  <div class="sh-head"><div><span id="d-tag"></span><h2 id="d-title"></h2></div><button class="x" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="sh-body" id="d-body"></div>
+  <div class="sh-foot">
+    <button class="btn yellow" type="button" id="d-cmp">Compare</button>
+    <button class="btn" type="button" id="d-share">Share</button>
+    <button class="btn" type="button" id="d-edit">Edit</button>
+    <a class="btn" id="d-open" target="_blank" rel="noopener">Open listing</a>
+    <button class="btn ghost" type="button" id="d-del" style="color:var(--bad-ink)">Delete</button>
+  </div>
+</div></dialog>
+
+<dialog class="sheet" id="share" aria-labelledby="s-title"><div class="sh">
+  <div class="sh-head"><h2 id="s-title">Share</h2><button class="x" type="button" data-close aria-label="Close">✕</button></div>
+  <div class="sh-body">
+    <div class="share-prev" id="s-prev"></div>
+    <div class="share-grid" id="s-grid"></div>
+    <p class="note" id="s-note"></p>
+  </div>
+</div></dialog>
+
+<div id="toast-slot" aria-live="polite"></div>
+
+<script>
+/*__COSTS_JS__*/
+</script>
+<script>
+/*__MODELS_JS__*/
+</script>
+<script>
+{
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => (n == null || isNaN(n) ? '—' : 'S$' + Math.round(n).toLocaleString('en-SG'));
+const km = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-SG') + ' km');
+const yrs = (n) => (n == null ? '—' : `${Math.floor(n)}y ${Math.round((n % 1) * 12)}m`);
+const monthYear = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-SG', { month: 'short', year: 'numeric' }) : '—');
+const httpsOnly = (u) => (/^https:\/\//i.test(u || '') ? u : '');
+const plate = (p, cls = '') => (p == null ? `<span class="plate ${cls}">—</span>` : `<span class="plate ${cls}"><small>S$</small>${Math.round(p).toLocaleString('en-SG')}</span>`);
+const SOURCES = { sgcarmart: 'sgcarmart', carousell: 'Carousell', motorist: 'Motorist', carro: 'Carro' };
+const sourceOf = (u) => { const h = (u || '').toLowerCase(); return Object.keys(SOURCES).find((k) => h.includes(k)) || ''; };
+const SHARE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+const NUM = ['price', 'coeYearsLeft', 'mileage', 'depreciation', 'owners', 'engineCc', 'powerKw', 'omv', 'arf', 'insurance', 'maintenance', 'fuelEconomy'];
+
+const state = { cars: [], settings: { ...CarCosts.DEFAULTS }, db: null, uid: null, carsCol: null, prefsDoc: null, editing: null, open: null };
+
+// ---------- storage: private, synced per person; falls back to this device ----------
+const local = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function setSync(t) { $('#sync').textContent = t; }
+
+async function saveCar(car) {
+  car.updatedAt = Date.now();
+  const i = state.cars.findIndex((c) => c.id === car.id);
+  if (i >= 0) state.cars[i] = car; else state.cars.unshift(car);
+  render();
+  if (state.carsCol) {
+    try { await state.carsCol.doc(car.id).set(car); } catch (e) { toast(e.code === 'quota_exceeded' ? 'Storage is full. Delete a few cars and try again.' : 'Couldn’t save to your account. Check your connection.'); }
+  } else local.set('cc-cars', state.cars);
+}
+async function deleteCar(id) {
+  state.cars = state.cars.filter((c) => c.id !== id);
+  render();
+  if (state.carsCol) { try { await state.carsCol.doc(id).delete(); } catch {} } else local.set('cc-cars', state.cars);
+}
+let prefsTimer = null;
+function saveSettings() {
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(async () => {
+    if (state.prefsDoc) { try { await state.prefsDoc.set({ settings: state.settings }); } catch {} } else local.set('cc-settings', state.settings);
+  }, 700); // one write per pause in typing
+}
+
+async function connect() {
+  state.cars = local.get('cc-cars', []);
+  state.settings = { ...CarCosts.DEFAULTS, ...local.get('cc-settings', {}) };
+  render(); fillSettings();
+  if (!window.claude?.use) { setSync('Saved on this device'); return; }
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  const uid = user ? await user.id() : null;
+  if (!db || !uid) { setSync('Saved on this device'); return; }
+  state.db = db; state.uid = uid;
+  const base = db.doc('data/users/' + uid + '/garage');
+  state.carsCol = base.collection('cars');
+  state.prefsDoc = db.doc('data/users/' + uid + '/prefs');
+  setSync('Syncing…');
+  const timer = setTimeout(() => setSync('Can’t reach your account yet'), 10000);
+  state.carsCol.onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); setSync('Synced to your account'); }
+    state.cars = snap.docs.map((d) => ({ ...d.data(), id: d.id })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    render();
+    if (state.open) { const fresh = state.cars.find((c) => c.id === state.open.id); if (fresh) state.open = fresh; }
+  }, () => { clearTimeout(timer); setSync('Saved on this device'); state.carsCol = null; });
+  try {
+    const p = await state.prefsDoc.get();
+    if (p.exists && p.data().settings) { state.settings = { ...CarCosts.DEFAULTS, ...p.data().settings }; fillSettings(); render(); }
+  } catch {}
+}
+
+// ---------- maths ----------
+function prepared(c) {
+  const car = { ...c };
+  if (car.coeYearsLeft == null && car.regDate) {
+    const left = 10 - CarCosts.ageYears(car.regDate);
+    car.coeYearsLeft = left > 0 ? Math.round(left * 100) / 100 : 0;
+    car.coeAssumed = true;
+  }
+  if (car.parf == null) car.parf = CarCosts.parfAtCoeEnd(car);
+  return car;
+}
+const costs = (c) => { const car = prepared(c); return { car, o: CarCosts.ownership(car, state.settings), b: CarCosts.monthlyBudget(car, state.settings, true) }; };
+
+// ---------- rendering ----------
+function render() {
+  const list = $('#cars');
+  $('#cars-empty').hidden = state.cars.length > 0;
+  list.innerHTML = state.cars.map((c) => {
+    const { car, o, b } = costs(c);
+    const src = sourceOf(c.url);
+    const facts = [
+      o.yearly.depreciation != null && `${money(o.yearly.depreciation)}/yr depreciation`,
+      car.coeYearsLeft != null && `${yrs(car.coeYearsLeft)} COE`,
+      c.mileage != null && km(c.mileage),
+      c.regDate && `registered ${monthYear(c.regDate)}`,
+    ].filter(Boolean).join(', ');
+    return `<li class="car" data-id="${esc(c.id)}" tabindex="0">
+      <div class="row1">${src ? `<span class="tag ${src}">${SOURCES[src]}</span>` : '<span class="tag">Added by you</span>'}${c.inCompare ? '<span class="muted small">In compare</span>' : ''}</div>
+      <h3>${esc(c.title)}</h3>
+      <div class="money">${plate(c.price)}${b && b.total ? `<div class="mth">≈ ${money(b.total)}/mth<small>loan, insurance and road tax</small></div>` : ''}</div>
+      <div class="facts-line">${esc(facts) || '<span class="muted">Add more details to work out its costs</span>'}</div>
+      <div class="acts">
+        <button class="btn sm ${c.inCompare ? 'on' : 'yellow'}" data-a="cmp" aria-pressed="${!!c.inCompare}">${c.inCompare ? '✓ Comparing' : 'Compare'}</button>
+        <button class="btn sm" data-a="share" aria-label="Share ${esc(c.title)}">${SHARE_SVG}Share</button>
+        ${httpsOnly(c.url) ? `<a class="btn sm ghost" href="${esc(c.url)}" target="_blank" rel="noopener">Open listing</a>` : ''}
+      </div></li>`;
+  }).join('');
+  const n = state.cars.filter((c) => c.inCompare).length;
+  $('#cmp-count').hidden = !n; $('#cmp-count').textContent = n;
+  if (location.hash === '#compare') renderCompare();
+}
+
+$('#cars').addEventListener('click', (e) => {
+  const li = e.target.closest('.car'); if (!li) return;
+  const car = state.cars.find((c) => c.id === li.dataset.id); if (!car) return;
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (e.target.closest('a')) return;
+  if (a === 'cmp') return toggleCompare(car);
+  if (a === 'share') return shareCars([car]);
+  openDetail(car);
+});
+$('#cars').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('car')) e.target.click(); });
+
+function toggleCompare(car) {
+  saveCar({ ...car, inCompare: !car.inCompare });
+  const n = state.cars.filter((c) => c.inCompare).length;
+  if (!car.inCompare) toast(n >= 2 ? `${n} cars ready to compare` : 'Added to compare', n >= 2 ? 'Compare' : null, () => (location.hash = '#compare'));
+  if (state.open?.id === car.id) { state.open = { ...car, inCompare: !car.inCompare }; syncDetailButtons(); }
+}
+
+// ---------- detail ----------
+function openDetail(c) {
+  state.open = c;
+  const { car, o, b } = costs(c);
+  const src = sourceOf(c.url);
+  $('#d-tag').innerHTML = src ? `<span class="tag ${src}">${SOURCES[src]}</span>` : '';
+  $('#d-title').textContent = c.title;
+  const f = (l, v) => `<div><small>${l}</small><span>${v}</span></div>`;
+  $('#d-body').innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">${plate(c.price, 'lg')}
+      <div><b style="font:700 19px var(--display)">${money(o.yearly.depreciation)}/yr</b><div class="muted small">depreciation${c.depreciation == null ? ', worked out' : ''}${o.parf ? ` after ${money(o.parf)} PARF` : ''}</div></div></div>
+    <div class="facts">
+      ${f('Registered', monthYear(c.regDate))}${f('COE left', yrs(car.coeYearsLeft) + (car.coeAssumed ? '*' : ''))}${f('Mileage', km(c.mileage))}
+      ${f('Owners', c.owners ?? '—')}${f('Engine', c.engineCc ? Math.round(c.engineCc).toLocaleString('en-SG') + ' cc' : c.powerKw ? c.powerKw + ' kW' : '—')}${f('Fuel', esc(c.fuelType || '—'))}
+    </div>
+    ${car.coeAssumed ? '<p class="muted small" style="margin:-4px 0 10px">*Assumes the original 10-year COE. Edit the car if it was renewed.</p>' : ''}
+    ${b && b.instalment ? `<h3 style="font-size:19px;margin:6px 0 8px">About ${money(b.total)} a month</h3>
+    <div class="brk">
+      <div><span>Loan over ${b.years} yr${b.years === 1 ? '' : 's'}, ${money(b.downpayment)} down</span><span>${money(b.instalment)}</span></div>
+      <div><span>Insurance${o.insurance?.estimated ? ' (rough guide)' : ''}</span><span>${money(b.insurance)}</span></div>
+      <div><span>Road tax</span><span>${b.roadTax != null ? money(b.roadTax) : 'add engine size'}</span></div>
+      <div class="tot"><span>Each month</span><span>${money(b.total)}</span></div>
+    </div>
+    <p class="muted small">All in, with depreciation, fuel, maintenance and parking: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add the price and registration date'}.</p>` : `<p class="muted">Add the price and registration date to see monthly costs.</p>`}
+    ${c.notes ? `<p style="white-space:pre-line;background:var(--surface-2);padding:10px 12px;border-radius:10px">${esc(c.notes)}</p>` : ''}`;
+  const url = httpsOnly(c.url);
+  $('#d-open').hidden = !url; if (url) $('#d-open').href = url;
+  $('#d-open').textContent = src ? `Open on ${SOURCES[src]}` : 'Open listing';
+  syncDetailButtons();
+  $('#detail').showModal();
+}
+function syncDetailButtons() {
+  const on = !!state.open?.inCompare;
+  $('#d-cmp').textContent = on ? '✓ Comparing' : 'Compare';
+  $('#d-cmp').className = 'btn ' + (on ? 'on' : 'yellow');
+}
+$('#d-cmp').addEventListener('click', () => state.open && toggleCompare(state.cars.find((c) => c.id === state.open.id) || state.open));
+$('#d-share').addEventListener('click', () => state.open && shareCars([state.open]));
+$('#d-edit').addEventListener('click', () => { const c = state.open; $('#detail').close(); openEditor(c); });
+$('#d-del').addEventListener('click', () => {
+  const c = state.cars.find((x) => x.id === state.open?.id); if (!c) return;
+  $('#detail').close(); deleteCar(c.id);
+  toast('Car deleted', 'Undo', () => saveCar(c));
+});
+$('#detail').addEventListener('close', () => (state.open = null));
+
+// ---------- reading pasted listing text ----------
+const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const n = (s) => { if (s == null) return null; const t = String(s).replace(/,/g, ''); const m = t.match(/\d+(\.\d+)?/); if (!m) return null; let v = parseFloat(m[0]); if (/\d\s*k\b/i.test(t)) v *= 1000; return v; };
+const iso = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+function dateFrom(s) {
+  if (!s) return null;
+  let m = s.match(/(\d{1,2})[\s-]([A-Za-z]{3})[a-z]*[\s-,]+(\d{4})/); if (m && MONTHS[m[2].toLowerCase()] != null) return iso(+m[3], MONTHS[m[2].toLowerCase()], +m[1]);
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return iso(+m[3], +m[2] - 1, +m[1]);
+  m = s.match(/\b([A-Za-z]{3})[a-z]*[\s-]+(\d{4})/); if (m && MONTHS[m[1].toLowerCase()] != null) return iso(+m[2], MONTHS[m[1].toLowerCase()], 1);
+  m = s.match(/(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0];
+  return null;
+}
+function coeFrom(s) {
+  if (!s) return null;
+  const y = +(s.match(/(\d+)\s*y/i) || [])[1] || 0, mo = +(s.match(/(\d+)\s*m(?:th|o|\b)/i) || [])[1] || 0, d = +(s.match(/(\d+)\s*d/i) || [])[1] || 0;
+  return y || mo || d ? Math.round((y + mo / 12 + d / 365) * 100) / 100 : null;
+}
+function parseListing(raw) {
+  const t = raw.replace(/ /g, ' ');
+  const flat = t.replace(/\s+/g, ' ');
+  const g = (re) => (flat.match(re) || [])[1];
+  const out = {};
+  const url = (t.match(/https:\/\/[^\s"'<>]+/) || [])[0];
+  if (url) out.url = url.replace(/[).,]+$/, '');
+  const firstLine = t.split('\n').map((l) => l.trim()).find((l) => l.length > 4 && /[a-z]/i.test(l) && !/^https?:/.test(l) && !/^\d+\.\s*$/.test(l));
+  if (firstLine) out.title = firstLine.replace(/^\d+\.\s*/, '').slice(0, 90);
+  out.price = n(g(/(?:Price|Selling price|Asking)\s*:?\s*S?\$\s*([\d,]{4,})/i) || g(/S\$\s?([\d,]{4,})(?!\s*\/\s*yr)(?![\d,]*\/yr)/i) || g(/\$\s?([\d,]{4,})(?!\s*\/)/));
+  out.depreciation = n(g(/Depreciation\s*:?\s*S?\$\s*([\d,]+)/i) || g(/S?\$\s*([\d,]+)\s*\/\s*yr\s*depre/i));
+  out.regDate = dateFrom(g(/Reg(?:istration)?(?:\s*Date)?\s*:?\s*([0-9]{1,2}[\s-/][A-Za-z0-9]{2,3}[\s-/][0-9]{4})/i) || g(/registered\s+([A-Za-z]{3}[a-z]*\s+\d{4})/i) || g(/Reg(?:istration)?\s*Date\s*:?\s*([A-Za-z]{3}[a-z]*[\s-]\d{4})/i));
+  out.coeYearsLeft = coeFrom(g(/\(?([\dyrsmthday\s]+)\s*COE\s*left/i) || g(/COE\s*(?:left|remaining)\s*:?\s*([\dyrsmthday\s.]+)/i));
+  if (out.coeYearsLeft == null) {
+    const exp = dateFrom(g(/COE\s*Expiry\s*Date\s*:?\s*([0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})/i));
+    if (exp) { const y = (new Date(exp + 'T00:00:00') - new Date()) / (365.25 * 864e5); out.coeYearsLeft = y > 0 ? Math.round(y * 100) / 100 : 0; }
+  }
+  out.mileage = n(g(/Mileage\s*:?\s*([\d,.]+\s*k?)\s*km/i) || g(/([\d,]{3,}|\d+(?:\.\d)?\s*k)\s*km\b/i));
+  out.owners = n(g(/(?:No\.?\s*of\s*Owners?|Ownership|Owners?)\s*:?\s*(\d+)/i) || g(/(\d+)\s*owners?\b/i));
+  out.engineCc = n(g(/Engine\s*(?:Cap(?:acity)?)?\s*:?\s*([\d,]{3,5})\s*cc/i) || g(/([\d,]{3,5})\s*cc\b/i));
+  out.powerKw = n(g(/Power\s*:?\s*([\d.]+)\s*kW/i) || g(/([\d.]+)\s*kW\b/i));
+  out.omv = n(g(/\bOMV\s*:?\s*S?\$\s*([\d,]+)/i));
+  out.arf = n(g(/\bARF\s*:?\s*S?\$\s*([\d,]+)/i));
+  out.fuelEconomy = n(g(/([\d.]+)\s*km\s*\/\s*L/i));
+  const tr = g(/(?:Transmission|Gearbox)\s*:?\s*(Auto|Manual)/i) || (/\b\d\.\dA\b/.test(flat) ? 'Auto' : /\b\d\.\dM\b/.test(flat) ? 'Manual' : null);
+  if (tr) out.transmission = tr[0].toUpperCase() + tr.slice(1).toLowerCase();
+  const fuel = g(/(?:Fuel\s*Type|Engine\s*Type)\s*:?\s*(Petrol-Electric|Hybrid|Electric|Diesel|Petrol)/i) || (/\b(EV|electric)\b/i.test(flat) && !/hybrid/i.test(flat) ? 'Electric' : /hybrid/i.test(flat) ? 'Hybrid' : null);
+  if (fuel) out.fuelType = /electric/i.test(fuel) && /petrol/i.test(fuel) ? 'Hybrid' : fuel[0].toUpperCase() + fuel.slice(1).toLowerCase();
+  if (!out.engineCc && out.title && !/electric/i.test(out.fuelType || '')) { const l = out.title.match(/\b([0-6]\.\d)\s*[A-Z]{0,4}\b/); if (l) out.engineCc = Math.round(parseFloat(l[1]) * 1000); }
+  for (const k of Object.keys(out)) if (out[k] == null || out[k] === '' || Number.isNaN(out[k])) delete out[k];
+  return out;
+}
+function fillForm(found) {
+  const f = $('#edit-form');
+  let count = 0;
+  for (const [k, v] of Object.entries(found)) {
+    const el = f.elements[k]; if (!el || v == null) continue;
+    el.value = v; count++;
+  }
+  return count;
+}
+$('#read-btn').addEventListener('click', () => {
+  const raw = $('#paste').value.trim();
+  if (!raw) { $('#found').textContent = 'Paste the listing text first.'; return; }
+  const found = parseListing(raw);
+  const c = fillForm(found);
+  const missing = ['price', 'regDate', 'mileage'].filter((k) => !found[k]);
+  $('#found').textContent = c ? `Filled in ${c} detail${c === 1 ? '' : 's'}${missing.length ? '. Check ' + missing.map((m) => ({ price: 'price', regDate: 'registration', mileage: 'mileage' }[m])).join(', ') : ''}.` : 'Couldn’t find details in that text.';
+  $('#found').style.color = c ? '' : 'var(--bad-ink)';
+});
+
+// "Fill in with Claude" for messy text
+let sample = null;
+$('#ai-btn').addEventListener('click', async () => {
+  const raw = $('#paste').value.trim();
+  if (!raw || !sample) return;
+  const btn = $('#ai-btn'); btn.disabled = true; btn.textContent = 'Reading…';
+  try {
+    const prompt = `Extract the details of the one used car in this Singapore car listing text. Reply with only a JSON object using these keys when the text states them (omit keys it doesn't state; numbers as plain numbers without commas or currency): title (make, model and variant), url (https link to the listing), price (asking price in SGD), depreciation (SGD per year), regDate (YYYY-MM-DD; use day 01 if only month and year), coeYearsLeft (decimal years of COE left), mileage (km), owners, engineCc, powerKw, fuelType (Petrol, Hybrid, Electric or Diesel), transmission (Auto or Manual), omv, arf, fuelEconomy (km/L).\n\nListing text:\n"""\n${raw.slice(0, 12000)}\n"""`;
+    const v = await sample.json(prompt, { modelTier: 'quick' });
+    const clean = {};
+    if (v && typeof v === 'object') {
+      for (const k of ['title', 'url', 'regDate', 'fuelType', 'transmission']) if (typeof v[k] === 'string' && v[k]) clean[k] = k === 'url' ? httpsOnly(v[k]) : v[k].slice(0, 120);
+      for (const k of NUM) if (v[k] != null && !isNaN(Number(v[k]))) clean[k] = Number(v[k]);
+      if (clean.regDate && !/^\d{4}-\d{2}-\d{2}$/.test(clean.regDate)) delete clean.regDate;
+    }
+    const c = fillForm(clean);
+    $('#found').textContent = c ? `Claude filled in ${c} details. Check them before saving.` : 'Claude couldn’t find car details in that text.';
+  } catch (e) {
+    $('#found').textContent = e.code === 'rate_limited' ? 'Too many requests. Try again in a minute.' : 'Claude couldn’t read it this time. Fill in the fields by hand.';
+    if (e.code === 'not_granted') btn.hidden = true;
+  } finally { btn.disabled = false; btn.textContent = 'Fill in with Claude'; }
+});
+
+// ---------- add / edit ----------
+function openEditor(car = null) {
+  state.editing = car;
+  const f = $('#edit-form'); f.reset();
+  $('#paste').value = ''; $('#found').textContent = '';
+  $('#edit-h').textContent = car ? 'Edit car' : 'Add a car';
+  if (car) for (const el of f.elements) if (el.name && car[el.name] != null) el.value = car[el.name];
+  $('#edit').showModal();
+}
+$('#add-btn').addEventListener('click', () => openEditor());
+$('#edit-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, data = {};
+  for (const el of f.elements) {
+    if (!el.name) continue;
+    const v = el.value.trim();
+    data[el.name] = v === '' ? null : NUM.includes(el.name) ? Number(v) : v;
+  }
+  if (data.url && !httpsOnly(data.url)) data.url = null;
+  const base = state.editing || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), createdAt: Date.now(), inCompare: false };
+  saveCar({ ...base, ...data });
+  $('#edit').close();
+  toast(state.editing ? 'Car updated' : 'Car added');
+});
+
+// ---------- compare ----------
+const SEG = [['depreciation', 'Depreciation', '#e8590c'], ['interest', 'Loan interest', '#f5b13d'], ['roadTax', 'Road tax', '#4e79a7'], ['insurance', 'Insurance', '#76b7b2'], ['fuel', 'Fuel', '#59a14f'], ['maintenance', 'Maintenance', '#b07aa1'], ['parking', 'Parking', '#9c755f']];
+function renderCompare() {
+  const picked = state.cars.filter((c) => c.inCompare).map((c) => ({ c, ...costs(c) }));
+  $('#cmp-empty').hidden = picked.length >= 2;
+  $('#cmp-body').hidden = picked.length < 2;
+  if (picked.length < 2) return;
+  const best = (fn, dir = 'min') => picked.filter((x) => fn(x) != null).reduce((a, b) => (!a || (dir === 'min' ? fn(b) < fn(a) : fn(b) > fn(a)) ? b : a), null);
+  $('#verdicts').innerHTML = [
+    ['Cheapest to own', best((x) => x.o.totalPerMonth), (x) => money(x.o.totalPerMonth) + '/mth'],
+    ['Lowest depreciation', best((x) => x.o.yearly.depreciation), (x) => money(x.o.yearly.depreciation) + '/yr'],
+    ['Most COE left', best((x) => x.car.coeYearsLeft, 'max'), (x) => yrs(x.car.coeYearsLeft)],
+    ['Lowest mileage', best((x) => x.c.mileage), (x) => km(x.c.mileage)],
+  ].filter(([, w]) => w).map(([t, w, f]) => `<div class="verdict"><small>${t}</small><b>${f(w)}</b><span>${esc(w.c.title)}</span></div>`).join('');
+  const totals = picked.map(({ o }) => SEG.reduce((s, [k]) => s + (o.yearly[k] || 0), 0) / 12);
+  const max = Math.max(...totals, 1);
+  $('#bars').innerHTML = picked.map(({ c, o }, i) => `<div class="brow"><span class="nm">${esc(c.title)}</span><span class="tt">${o.yearly.depreciation != null ? money(totals[i]) : '—'}</span><div class="bar">${SEG.map(([k, l, col]) => { const v = (o.yearly[k] || 0) / 12; return v ? `<i style="width:${(v / max) * 100}%;background:${col}" title="${l}: ${money(v)} a month"></i>` : ''; }).join('')}</div></div>`).join('');
+  $('#legend').innerHTML = SEG.map(([, l, col]) => `<span style="--c:${col}">${l}</span>`).join('');
+  const rows = [
+    ['Price and value'],
+    ['Price', (x) => [x.c.price, money(x.c.price)], 'min'],
+    ['Depreciation', (x) => [x.o.yearly.depreciation, money(x.o.yearly.depreciation) + '/yr', x.c.depreciation == null ? 'worked out' : 'as listed'], 'min'],
+    ['COE left', (x) => [x.car.coeYearsLeft, yrs(x.car.coeYearsLeft), x.car.coeAssumed ? 'assumed from reg date' : ''], 'max'],
+    ['PARF back', (x) => [x.o.parf, money(x.o.parf), x.c.arf ? '' : 'add ARF'], 'max'],
+    ['Each month'],
+    ['All-in cost', (x) => [x.o.totalPerMonth, money(x.o.totalPerMonth), 'incl. depreciation'], 'min'],
+    ['Loan + insurance + tax', (x) => [x.b?.total, money(x.b?.total)], 'min'],
+    ['Instalment', (x) => [x.b?.instalment, money(x.b?.instalment), x.b ? `${x.b.years} yrs, ${money(x.b.downpayment)} down` : ''], 'min'],
+    ['Road tax', (x) => [x.o.roadTax?.amount, x.o.roadTax ? money(x.o.roadTax.amount) + '/yr' : '—'], 'min'],
+    ['Insurance', (x) => [x.o.insurance?.amount, x.o.insurance ? money(x.o.insurance.amount) + '/yr' : '—', x.o.insurance?.estimated ? 'rough guide' : 'your quote'], 'min'],
+    ['Fuel', (x) => [x.o.fuel?.amount, x.o.fuel ? money(x.o.fuel.amount) + '/yr' : '—'], 'min'],
+    ['Maintenance', (x) => [x.o.maintenance.amount, money(x.o.maintenance.amount) + '/yr', x.o.maintenance.estimated ? x.o.maintenance.basis : 'your figure'], 'min'],
+    ['The car'],
+    ['Registered', (x) => [null, monthYear(x.c.regDate)]],
+    ['Mileage', (x) => [x.c.mileage, km(x.c.mileage)], 'min'],
+    ['km a year', (x) => [x.o.kmPerYear, km(x.o.kmPerYear)], 'min'],
+    ['Owners', (x) => [x.c.owners, x.c.owners ?? '—'], 'min'],
+    ['Engine', (x) => [null, x.c.engineCc ? Math.round(x.c.engineCc).toLocaleString('en-SG') + ' cc' : x.c.powerKw ? x.c.powerKw + ' kW' : '—']],
+    ['Fuel type', (x) => [null, esc(x.c.fuelType || '—')]],
+    ['Notes', (x) => [null, esc(x.c.notes || '')]],
+  ];
+  const head = `<thead><tr><th></th>${picked.map(({ c }) => `<td>${esc(c.title)}</td>`).join('')}</tr></thead>`;
+  const body = rows.map(([label, fn, dir]) => {
+    if (!fn) return `<tr class="sec"><th scope="row">${label}</th>${picked.map(() => '<td></td>').join('')}</tr>`;
+    const cells = picked.map(fn);
+    const vals = cells.map((x) => x[0]).filter((v) => typeof v === 'number');
+    const t = dir && vals.length > 1 && new Set(vals).size > 1 ? (dir === 'min' ? Math.min(...vals) : Math.max(...vals)) : null;
+    return `<tr><th scope="row">${label}</th>${cells.map(([v, h, sub]) => `<td class="num${t != null && v === t ? ' best' : ''}">${h}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</td>`).join('')}</tr>`;
+  }).join('');
+  $('#table').innerHTML = head + '<tbody>' + body + '</tbody>';
+}
+$('#share-all').addEventListener('click', () => shareCars(state.cars.filter((c) => c.inCompare)));
+
+// ---------- settings ----------
+function fillSettings() { const f = $('#settings'); for (const el of f.elements) if (el.name) el.value = state.settings[el.name] ?? ''; }
+$('#settings').addEventListener('input', (e) => {
+  const el = e.target; if (!el.name) return;
+  const v = el.value === '' ? (['insuranceOverride', 'maintenanceOverride'].includes(el.name) ? null : CarCosts.DEFAULTS[el.name]) : el.name === 'workshop' || (el.name === 'loanPct' && el.value === 'max') ? el.value : Number(el.value);
+  state.settings = { ...state.settings, [el.name]: v };
+  render(); saveSettings();
+});
+$('#reset').addEventListener('click', () => { state.settings = { ...CarCosts.DEFAULTS }; fillSettings(); render(); saveSettings(); toast('Costs reset to defaults'); });
+
+// ---------- sharing ----------
+function shareText(c) {
+  const { car, o } = costs(c);
+  const a = [c.price && money(c.price), o.yearly.depreciation && `${money(o.yearly.depreciation)}/yr depreciation`].filter(Boolean).join(', ');
+  const b = [c.regDate && `registered ${monthYear(c.regDate)}`, c.mileage != null && km(c.mileage), car.coeYearsLeft != null && `${yrs(car.coeYearsLeft)} COE left`].filter(Boolean).join(', ');
+  return [c.title, a, b].filter(Boolean).join('\n');
+}
+const IC = {
+  chat: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg>',
+  plane: '<svg viewBox="0 0 24 24"><path d="M21.5 3.5 2.8 10.6c-1 .4-1 1.8.1 2.1l4.6 1.4 1.8 5.6c.3 1 1.6 1.2 2.2.4l2.6-3.2 4.7 3.5c.8.6 2 .1 2.2-.9l3-14.3c.2-1.2-1-2.1-2.5-1.7z"/></svg>',
+  people: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-6 6.5-6s5.9 2.4 6.5 6z"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .1 5.4 2.3 6 5.8h-4.2"/></svg>',
+  post: '<svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
+  text: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+};
+function shareCars(cars) {
+  cars = cars.filter(Boolean); if (!cars.length) return;
+  const one = cars.length === 1;
+  const url = one ? httpsOnly(cars[0].url) : '';
+  const body = one ? shareText(cars[0]) : `${cars.length} cars I'm comparing:\n\n` + cars.map((c, i) => `${i + 1}. ${shareText(c)}${httpsOnly(c.url) ? '\n' + c.url : ''}`).join('\n\n');
+  const full = url ? `${body}\n${url}` : body;
+  const e = encodeURIComponent;
+  const targets = [
+    ['WhatsApp', '#25d366', IC.chat, `https://wa.me/?text=${e(full)}`],
+    ['Telegram', '#229ed9', IC.plane, url ? `https://t.me/share/url?url=${e(url)}&text=${e(body)}` : `https://t.me/share/url?url=%20&text=${e(full)}`],
+    ['LINE', '#06c755', IC.chat, `https://line.me/R/share?text=${e(full)}`],
+    ...(url ? [['Facebook', '#1877f2', IC.people, `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`], ['X', '#1f2328', IC.post, `https://twitter.com/intent/tweet?text=${e(body)}&url=${e(url)}`]] : []),
+  ];
+  $('#s-title').textContent = one ? 'Share this car' : 'Share comparison';
+  $('#s-prev').textContent = full;
+  $('#s-grid').innerHTML = targets.map(([nm, col, ic, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener"><span class="ic" style="background:${col}">${ic}</span>${nm}</a>`).join('')
+    + (url ? `<button type="button" data-copy="${esc(url)}"><span class="ic o">${IC.link}</span>Copy link</button>` : '')
+    + `<button type="button" data-copy-text><span class="ic o">${IC.text}</span>Copy text</button>`;
+  $$('[data-copy],[data-copy-text]', $('#s-grid')).forEach((b) => b.addEventListener('click', async () => {
+    const text = b.hasAttribute('data-copy-text') ? full : b.dataset.copy;
+    try { await navigator.clipboard.writeText(text); toast(b.hasAttribute('data-copy-text') ? 'Details copied. Paste them into any app.' : 'Link copied'); $('#share').close(); }
+    catch { toast('Copy was blocked. Press and hold the text above to copy it.'); }
+  }));
+  $('#s-note').textContent = 'For Messages, email or any other app, use Copy text and paste it there.';
+  $('#share').showModal();
+}
+
+// ---------- toasts, sheets, views ----------
+let toastTimer = null;
+function toast(msg, label = null, fn = null) {
+  const slot = $('#toast-slot');
+  slot.innerHTML = `<div class="toast" role="status"><span>${esc(msg)}</span>${label ? `<button type="button">${esc(label)}</button>` : ''}</div>`;
+  if (label) $('button', slot).addEventListener('click', () => { slot.innerHTML = ''; fn && fn(); });
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (slot.innerHTML = ''), 4500);
+}
+$$('dialog.sheet').forEach((d) => {
+  $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => d.close()));
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+});
+function showView() {
+  const v = ({ '#compare': 'compare', '#costs': 'costs' })[location.hash] || 'cars';
+  $$('.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + v));
+  $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
+  if (v === 'compare') renderCompare();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', showView);
+showView();
+if (window.CarModels) $('#models').innerHTML = CarModels.labels().map((l) => `<option value="${esc(l)}"></option>`).join('');
+connect();
+if (window.claude?.use) claude.use('sample').then((s) => { sample = s; $('#ai-btn').hidden = !s; }).catch(() => {});
+}
+</script>
+</body>
+</html>
