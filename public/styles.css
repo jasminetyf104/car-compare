@@ -744,5 +744,8 @@ html, body { max-width: 100%; overflow-x: clip; }
 .result, .result *, .status, .status * { min-width: 0; overflow-wrap: anywhere; }
 input[type="radio"], input[type="checkbox"] { width: auto; }
 
-.brand-badge { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font: 700 12.5px/1 var(--font); letter-spacing: .2px; }
-.suggest li[aria-selected="true"] .brand-badge, .suggest li:hover .brand-badge { background: var(--surface); }
+.body-icon { flex: none; width: 36px; height: 26px; display: grid; place-items: center; }
+.suggest li .body-icon svg { width: 34px; height: 21px; stroke: var(--ink-2); stroke-width: 1.5; }
+.suggest li[aria-selected="true"] .body-icon svg, .suggest li:hover .body-icon svg { stroke: var(--ink); }
+.suggest li > svg { margin: 0 9px; } /* line up with the wider body icons */
+.suggest li .body-icon.generic svg { opacity: .55; }

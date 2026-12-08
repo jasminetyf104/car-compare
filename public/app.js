@@ -756,14 +756,21 @@ const SUG_ICON = {
   model: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l1.6-4.4A2 2 0 0 1 8.5 9.3h7a2 2 0 0 1 1.9 1.3L19 15v3h-2v-1.5H7V18H5z"/></svg>',
   make: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
 };
-// A small lettered badge for the car brand (Toyota → "To", Mercedes-Benz → "MB", BMW → "BMW").
-// Plain letters on purpose: not the brands' own logos.
-function brandBadge(label) {
-  const make = CarModels.makeOf(label);
-  if (!make) return SUG_ICON.model;
-  const parts = make.split(/[\s-]+/).filter(Boolean);
-  const text = make.length <= 3 ? make.toUpperCase() : parts.length > 1 ? parts.map((w) => w[0]).join('').toUpperCase().slice(0, 2) : make[0].toUpperCase() + make[1].toLowerCase();
-  return `<span class="brand-badge" aria-hidden="true" title="${esc(make)}">${esc(text)}</span>`;
+// A small side-view outline of the model's body type (SUV, sedan, MPV...), from the model list.
+const BODY_PATHS = {
+  Sedan: 'M2 15v-3.5l4.5-1.2 3.6-4.3h10.4l4.4 4.3 4.6 1.2V15',
+  Hatchback: 'M3 15v-4.5l3.4-.9 3.6-4.6h11.2l3 5.4 3.3.7V15',
+  SUV: 'M2.5 15V9.6l3.2-.6 2.6-5h15.6l3 5 2.6.6V15',
+  MPV: 'M2.5 15v-4.8l5.2-5.7h17.8l3.5 5.4V15',
+  Estate: 'M2 15v-3.6l4.4-1.1 3.6-4.3h17.4l2.4 4.6V15',
+  Coupe: 'M2 15v-3l5.4-1.5 4.2-3.8h6.8l7 4.4 4.6 1V15',
+  Van: 'M2.5 15V5h19.5l4 4.2 3.5 1.4V15',
+  Pickup: 'M2 15v-3.8l3.4-.7 2.2-5h8.6v5.7h13.6V15',
+};
+function bodyIcon(label) {
+  const body = CarModels.identify(label)?.traits?.body;
+  const d = BODY_PATHS[body] || BODY_PATHS.Sedan; // unknown model: a plain car outline
+  return `<span class="body-icon${body ? '' : ' generic'}" title="${esc(body || 'Car')}" aria-hidden="true"><svg viewBox="0 0 32 20"><path d="${d}"/><path d="M2 15h4M11.2 15h9.6M26 15h4"/><circle cx="8.6" cy="15" r="2.4"/><circle cx="23.4" cy="15" r="2.4"/></svg></span>`;
 }
 
 // Bold the parts of each word that match what was typed.
@@ -785,7 +792,7 @@ function openSuggest() {
   const showHead = !q.trim() && sug.items.length;
   box.innerHTML =
     (showHead ? `<li class="head" role="presentation">Recent searches <button class="clear" type="button" data-clear>Clear</button></li>` : '') +
-    sug.items.map((it, i) => `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${it.kind === 'recent' ? SUG_ICON.recent : brandBadge(it.label)}<span>${highlight(it.label, q)}</span>${it.kind === 'make' ? '<span class="kind">All models</span>' : ''}</li>`).join('');
+    sug.items.map((it, i) => `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${it.kind === 'recent' ? SUG_ICON.recent : it.kind === 'make' ? SUG_ICON.make : bodyIcon(it.label)}<span>${highlight(it.label, q)}</span>${it.kind === 'make' ? '<span class="kind">All models</span>' : it.kind === 'model' && CarModels.identify(it.label)?.traits?.body ? `<span class="kind">${esc(CarModels.identify(it.label).traits.body)}</span>` : ''}</li>`).join('');
   box.hidden = false;
   input.setAttribute('aria-expanded', 'true');
 }
