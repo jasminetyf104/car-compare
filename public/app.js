@@ -450,7 +450,7 @@ function historyBadges(h, l = {}) {
   if (posted) {
     // The site says when it was posted.
     out.push(`<span class="hb${Date.now() - posted < DAY ? ' new' : ''}" title="${esc(new Date(posted).toLocaleString('en-SG'))}">Posted ${ago(posted)}</span>`);
-  } else if (h.daysListed === 0 && Date.now() - h.firstSeen < DAY) out.push('<span class="hb new" title="First seen by Car Compare in the last day">New</span>');
+  } else if (h.daysListed === 0 && Date.now() - h.firstSeen < DAY) out.push('<span class="hb new" title="Car Compare first found this car in the last 24 hours">New today</span>');
   else out.push(`<span class="hb" title="Days since Car Compare first saw it">Listed ${h.daysListed} day${h.daysListed === 1 ? '' : 's'}</span>`);
   if (!h) return `<div class="hist">${out.join('')}</div>`;
   if (h.priceChange < 0) out.push(`<span class="hb down">↓ ${money(-h.priceChange)}</span>`);
@@ -756,6 +756,16 @@ const SUG_ICON = {
   model: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l1.6-4.4A2 2 0 0 1 8.5 9.3h7a2 2 0 0 1 1.9 1.3L19 15v3h-2v-1.5H7V18H5z"/></svg>',
   make: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
 };
+// A small lettered badge for the car brand (Toyota → "To", Mercedes-Benz → "MB", BMW → "BMW").
+// Plain letters on purpose: not the brands' own logos.
+function brandBadge(label) {
+  const make = CarModels.makeOf(label);
+  if (!make) return SUG_ICON.model;
+  const parts = make.split(/[\s-]+/).filter(Boolean);
+  const text = make.length <= 3 ? make.toUpperCase() : parts.length > 1 ? parts.map((w) => w[0]).join('').toUpperCase().slice(0, 2) : make[0].toUpperCase() + make[1].toLowerCase();
+  return `<span class="brand-badge" aria-hidden="true" title="${esc(make)}">${esc(text)}</span>`;
+}
+
 // Bold the parts of each word that match what was typed.
 function highlight(label, q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -775,7 +785,7 @@ function openSuggest() {
   const showHead = !q.trim() && sug.items.length;
   box.innerHTML =
     (showHead ? `<li class="head" role="presentation">Recent searches <button class="clear" type="button" data-clear>Clear</button></li>` : '') +
-    sug.items.map((it, i) => `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${SUG_ICON[it.kind]}<span>${highlight(it.label, q)}</span>${it.kind === 'make' ? '<span class="kind">All models</span>' : ''}</li>`).join('');
+    sug.items.map((it, i) => `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${it.kind === 'recent' ? SUG_ICON.recent : brandBadge(it.label)}<span>${highlight(it.label, q)}</span>${it.kind === 'make' ? '<span class="kind">All models</span>' : ''}</li>`).join('');
   box.hidden = false;
   input.setAttribute('aria-expanded', 'true');
 }

@@ -287,7 +287,7 @@ legend { font-size: 12px; font-weight: 750; color: var(--ink); margin-bottom: 8p
 .hb { font-size: 11.5px; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
 .hb.down { background: var(--good); color: var(--good-ink); border-color: transparent; }
 .hb.up { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
-.hb.new { background: var(--ink); color: #fff; border-color: transparent; }
+.hb.new { background: var(--accent); color: #1f2328; border-color: transparent; } /* road yellow, dark text: readable in light and dark mode */
 .save-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 8px 8px 8px 12px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 .save-row.saved { border-style: solid; background: var(--good); color: var(--good-ink); }
 
@@ -743,3 +743,6 @@ html, body { max-width: 100%; overflow-x: clip; }
 @supports not (overflow: clip) { html, body { overflow-x: hidden; } }
 .result, .result *, .status, .status * { min-width: 0; overflow-wrap: anywhere; }
 input[type="radio"], input[type="checkbox"] { width: auto; }
+
+.brand-badge { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font: 700 12.5px/1 var(--font); letter-spacing: .2px; }
+.suggest li[aria-selected="true"] .brand-badge, .suggest li:hover .brand-badge { background: var(--surface); }
