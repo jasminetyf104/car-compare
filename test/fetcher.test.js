@@ -97,3 +97,25 @@ test('after a block, the next pages go straight to the helper', async () => {
   assert.deepStrictEqual(f.helperStatus().helper.goingStraightTo, ['www.carousell.sg']);
   f._setHelper(null);
 });
+
+test('sgcarmart: results drawn by JavaScript are read through the helper with rendering on', async () => {
+  const sg = require('../lib/sources/sgcarmart');
+  const SHELL = '<html><div id="__next"></div><script src="/_next/static/chunks/main.js"></script></html>';
+  const RENDERED = `<div><a href="/used-cars/info/subaru-impreza-16i-1500001/">Subaru Impreza 1.6i</a><span>$68,800</span>
+    <a href="/used-cars/info/1500002">Subaru Impreza 2.0i-S</a><span>$79,800</span></div>`;
+
+  // No helper: a clear "needs a helper" error instead of silently finding nothing.
+  f._setHelper(null);
+  mock(() => ok(SHELL));
+  await assert.rejects(sg.search('Subaru Impreza', {}), (e) => e.needsHelper);
+
+  // ScraperAPI: one request, with render=true.
+  f._clearCache();
+  f._setHelper(f._helperFromEnv({ SCRAPERAPI_KEY: 'key' }));
+  const calls = mock((u) => (u.includes('render=true') ? ok(RENDERED) : ok(SHELL)));
+  const cars = await sg.search('Subaru Impreza', {});
+  assert.strictEqual(calls.length, 1);
+  assert.ok(calls[0].startsWith('https://api.scraperapi.com/') && calls[0].includes('render=true'));
+  assert.deepStrictEqual(cars.map((c) => [c.id, c.price]), [['sgcarmart:1500001', 68800], ['sgcarmart:1500002', 79800]]);
+  f._setHelper(null);
+});

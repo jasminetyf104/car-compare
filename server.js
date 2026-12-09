@@ -208,6 +208,7 @@ async function checkWatch(w, watchlist) {
 function siteError(e) {
   const status = e?.status;
   if (e?.helper) return e.message; // the search helper's own explanation (key, credits, still blocked)
+  if (e?.needsHelper) return ON_A_HOST ? 'sgcarmart now loads its cars with JavaScript. Your admin needs a search helper for it (see DEPLOY.md).' : 'sgcarmart now loads its cars with JavaScript, which this app can only read through a search helper (see DEPLOY.md, step 8).';
   if (status === 403 || status === 429)
     return ON_A_HOST && !helperStatus().helper
       ? 'The site blocked this server. Your admin can switch on a search helper to fix this (see DEPLOY.md).'
