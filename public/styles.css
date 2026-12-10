@@ -660,7 +660,6 @@ legend { font-family: var(--display); font-stretch: 82%; font-size: 17px; }
   .results.list .thumb { min-height: 96px; }
   .results.list .thumb .badge { font-size: 9.5px; padding: 1px 5px; }
   .results.list .plate { font-size: 16px; }
-  .results.list .dep { display: none; }
   .results.list .spec:nth-child(3) { display: none; }
   .results.list .card-actions [data-add] { padding: 0 10px; }
 }
@@ -760,3 +759,19 @@ input[type="radio"], input[type="checkbox"] { width: auto; }
 .coe-advice h3 { margin: 0 0 4px; font-size: 16px; }
 .coe-advice p { margin: 0; font-size: 14px; line-height: 1.45; }
 @media (prefers-color-scheme: dark) { .coe-advice { background: #2b2610; } .coe-advice.expired { background: #3a1512; } }
+
+/* Depreciation next to the price: easy to compare across cars */
+.dep { display: inline-flex; align-items: baseline; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.dep b { font-size: 16px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dep .dep-unit { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.dep-est { font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; margin-left: 2px; }
+.dep.dep-none { font-size: 12.5px; color: #9a5b00; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .dep.dep-none { color: #f5c518; } }
+.results.list .dep { flex-direction: row; justify-content: flex-end; }
+.results.list .dep b { font-size: 14px; }
+.results.list .dep .dep-unit { font-size: 11.5px; }
+@media (max-width: 520px) {
+  .results.list .dep b { font-size: 13px; }
+  .results.list .dep .dep-unit, .results.list .dep.dep-none { font-size: 10.5px; }
+  .results.list .dep-est { display: none; }
+}

@@ -276,7 +276,7 @@ function renderResults() {
         ${notStated(l)}
         <div class="price-row">
           ${plate(l.price)}
-          ${l.depreciation ? `<span class="dep">${money(l.depreciation)}/yr depreciation${l.depreciationComputed ? ' (est.)' : ''}</span>` : ''}
+          ${depText(l)}
         </div>
         ${monthlyLine(l._budget, incl)}
         <div class="specs">
@@ -485,6 +485,18 @@ $('#save-search').addEventListener('click', async () => {
   ls.saved = true;
   renderSaveRow();
 });
+
+// Depreciation beside the price: what the car loses in value each year (price minus PARF, over the COE left).
+function depText(l) {
+  if (l.depreciation) {
+    const est = l.depreciationComputed ? ' <span class="dep-est" title="Worked out by Car Compare from the price and COE left">est.</span>' : '';
+    return `<span class="dep" title="Depreciation: what the car loses in value each year"><b>${money(l.depreciation)}</b><span class="dep-unit">/yr depre.</span>${est}</span>`;
+  }
+  const c = CarCosts.coeStatus(l);
+  if (c.state === 'unknown') return '<span class="dep dep-none" title="Ask the seller when the renewed COE ends to work this out">Depre. unknown: ask COE end</span>';
+  if (c.state === 'expired') return '<span class="dep dep-none">Depre. n/a: COE ended</span>';
+  return '';
+}
 
 // What to know when the COE is nearly over, over, or renewed for an unstated period.
 function coeAdvice(c, l) {
