@@ -112,7 +112,7 @@ A search helper is a scraping service. It fetches the page over ordinary home-st
 
 3. Railway restarts the app. **Searching** now shows the helper's name and how often it was used this month.
 
-**sgcarmart needs the helper for every search.** Since its 2026 redesign, sgcarmart's results page draws its cars with JavaScript. The app asks the helper to run that JavaScript first (`render=true` on ScraperAPI). This costs several times more credits per page than a plain page, so sgcarmart searches use up a free allowance much faster than Carousell's. Repeat searches within 30 minutes are free, because they're cached. The same applies to the Mac copy: without a helper key it can search Carousell but not sgcarmart.
+**sgcarmart's pages:** since its 2026 redesign, sgcarmart sends its cars as data inside the page, not as plain links, and the app reads that data directly. Only if a page has no car data at all does the app ask the helper to load it in a real browser (`render=true` on ScraperAPI), which costs several times more credits.
 
 **Rough usage:** each search loads about 2–3 pages, and only blocked pages count. A few friends searching daily usually stays within a free or entry plan. Check the **Searching** box now and then.
 
