@@ -749,3 +749,14 @@ input[type="radio"], input[type="checkbox"] { width: auto; }
 .suggest li[aria-selected="true"] .body-icon svg, .suggest li:hover .body-icon svg { stroke: var(--ink); }
 .suggest li > svg { margin: 0 9px; } /* line up with the wider body icons */
 .suggest li .body-icon.generic svg { opacity: .55; }
+
+.coe-warn { color: #9a5b00; font-weight: 700; }
+.coe-bad { color: #b42318; font-weight: 700; }
+.coe-note { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.monthly.cash b { color: var(--ink); }
+@media (prefers-color-scheme: dark) { .coe-warn { color: #f5c518; } .coe-bad { color: #ff8a7d; } }
+.coe-advice { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; }
+.coe-advice.expired { background: #fdecea; }
+.coe-advice h3 { margin: 0 0 4px; font-size: 16px; }
+.coe-advice p { margin: 0; font-size: 14px; line-height: 1.45; }
+@media (prefers-color-scheme: dark) { .coe-advice { background: #2b2610; } .coe-advice.expired { background: #3a1512; } }

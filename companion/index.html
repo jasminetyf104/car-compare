@@ -406,26 +406,55 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
     return parfRebate(car.arf, car.regDate, Math.min(ageAtEnd, 10));
   }
 
+  // ---------- COE ----------
+  /**
+   * Where the car's COE stands:
+   *  ok       more than a year left
+   *  ending   under a year left: plan to renew (pay the PQP) or scrap soon
+   *  expired  no COE left: it must be renewed or scrapped before it can be driven
+   *  unknown  over 10 years old and the listing doesn't say how long the renewed COE runs
+   */
+  function coeStatus(car) {
+    const age = ageYears(car.regDate);
+    const left = car.coeYearsLeft;
+    if (left == null) return { state: age != null && age >= 10 ? 'unknown' : 'ok', months: null, renewed: age != null && age >= 10 };
+    const months = Math.max(0, Math.floor(left * 12));
+    const renewed = age != null && age > 10.1;
+    if (left <= 0.02) return { state: 'expired', months: 0, renewed };
+    if (left < 1) return { state: 'ending', months, renewed };
+    return { state: 'ok', months, renewed };
+  }
+
   // ---------- loan ----------
+  // A car loan can't run past the end of the COE, and lenders rarely finance a car with under a
+  // year of COE left. The tenure is counted in months, so 1y 11m left allows a 23-month loan.
   function loan(car, s = DEFAULTS) {
     if (!car.price) return null;
     const age = ageYears(car.regDate) || 0;
     const applicableOmv = car.omv != null ? Math.max(0, car.omv * (1 - (age * 12) / 120)) : null;
     const maxPct = applicableOmv == null ? 70 : applicableOmv <= 20000 ? 70 : 60;
     const pct = s.loanPct === 'max' ? maxPct : Math.min(Number(s.loanPct) || 0, maxPct);
-    const years = Math.max(0, Math.min(s.loanYears || 7, 7, Math.floor(car.coeYearsLeft ?? 7)));
+    const coe = coeStatus(car);
+    const coeMonths = coe.months != null ? coe.months : coe.state === 'unknown' ? 0 : 84;
+    const months = Math.max(0, Math.min((s.loanYears || 7) * 12, 84, coeMonths));
     const principal = Math.round((car.price * pct) / 100);
-    if (!principal || !years) {
-      return { pct: 0, maxPct, years: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null };
+    if (pct > 0 && months < 12) {
+      const why = coe.state === 'unknown' ? 'COE renewal period not stated' : coe.state === 'expired' ? 'COE has run out' : `COE ends in ${months} month${months === 1 ? '' : 's'}`;
+      return { pct: 0, maxPct, years: 0, months: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null, cashOnly: true, reason: `${why}: usually needs paying in full` };
     }
+    if (!principal || !months) {
+      return { pct: 0, maxPct, years: 0, months: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null };
+    }
+    const years = months / 12;
     const interestTotal = principal * (s.interestRate / 100) * years; // flat rate, SG convention
     return {
       pct,
       maxPct,
-      years,
+      years: Math.round(years * 10) / 10,
+      months,
       principal,
       downpayment: car.price - principal,
-      monthly: Math.round((principal + interestTotal) / (years * 12)),
+      monthly: Math.round((principal + interestTotal) / months),
       interestTotal: Math.round(interestTotal),
       interestPerYear: Math.round(interestTotal / years),
       omvKnown: car.omv != null,
@@ -548,8 +577,11 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
     const fuel = fuelCost(car, s);
     const ln = loan(car, s);
     const maint = maintenance(car, s);
+    const coe = coeStatus(car);
     let dep = car.depreciation;
     if (dep == null && car.price && car.coeYearsLeft > 0) dep = Math.round((car.price - (parf || 0)) / car.coeYearsLeft);
+    // With no COE left (or its length unknown) there's no period to spread the price over.
+    if (coe.state === 'expired' || (coe.state === 'unknown' && car.depreciationComputed)) dep = null;
 
     const yearly = {
       depreciation: dep,
@@ -564,6 +596,7 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
     const total = known.reduce((a, b) => a + b, 0);
     return {
       age,
+      coe,
       parf,
       roadTax: rt,
       insurance: ins,
@@ -587,6 +620,7 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
     s = { ...DEFAULTS, ...s };
     const ln = loan(car, s);
     if (!ln) return null;
+    if (ln.cashOnly) return { cashOnly: true, reason: ln.reason, total: null, instalment: null, downpayment: car.price, years: 0, months: 0 };
     const rtAmount = car.roadTaxStated || roadTax(car)?.amount || null;
     const ins = insuranceEstimate(car, s);
     const insurance = ins ? Math.round(ins.amount / 12) : null;
@@ -599,6 +633,7 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
       total,
       downpayment: ln.downpayment,
       years: ln.years,
+      months: ln.months,
       // true when part of the figure is a guess (no OMV for the loan cap, or estimated road tax/insurance)
       estimated: !ln.omvKnown || (includeRunning && (!car.roadTaxStated || (ins && ins.estimated))),
       missing: includeRunning && road == null ? 'road tax' : null,
@@ -619,7 +654,7 @@ dialog.sheet::backdrop{background:rgba(16,19,23,.55)}
     return Math.ceil((maxMonthly * years * 12) / ((pct / 100) * (1 + (s.interestRate / 100) * years)));
   }
 
-  return { DEFAULTS, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
+  return { DEFAULTS, coeStatus, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
 });
 
 </script>
@@ -910,8 +945,11 @@ function prepared(c) {
   const car = { ...c };
   if (car.coeYearsLeft == null && car.regDate) {
     const left = 10 - CarCosts.ageYears(car.regDate);
-    car.coeYearsLeft = left > 0 ? Math.round(left * 100) / 100 : 0;
-    car.coeAssumed = true;
+    // Past 10 years the COE was renewed: its end date is unknown, not "0 left".
+    if (left > 0) {
+      car.coeYearsLeft = Math.round(left * 100) / 100;
+      car.coeAssumed = true;
+    }
   }
   if (car.parf == null) car.parf = CarCosts.parfAtCoeEnd(car);
   return car;
@@ -983,12 +1021,12 @@ function openDetail(c) {
     ${car.coeAssumed ? '<p class="muted small" style="margin:-4px 0 10px">*Assumes the original 10-year COE. Edit the car if it was renewed.</p>' : ''}
     ${b && b.instalment ? `<h3 style="font-size:19px;margin:6px 0 8px">About ${money(b.total)} a month</h3>
     <div class="brk">
-      <div><span>Loan over ${b.years} yr${b.years === 1 ? '' : 's'}, ${money(b.downpayment)} down</span><span>${money(b.instalment)}</span></div>
+      <div><span>Loan over ${b.months % 12 ? b.months + ' months' : b.months / 12 + (b.months === 12 ? ' yr' : ' yrs')}, ${money(b.downpayment)} down</span><span>${money(b.instalment)}</span></div>
       <div><span>Insurance${o.insurance?.estimated ? ' (rough guide)' : ''}</span><span>${money(b.insurance)}</span></div>
       <div><span>Road tax</span><span>${b.roadTax != null ? money(b.roadTax) : 'add engine size'}</span></div>
       <div class="tot"><span>Each month</span><span>${money(b.total)}</span></div>
     </div>
-    <p class="muted small">All in, with depreciation, fuel, maintenance and parking: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add the price and registration date'}.</p>` : `<p class="muted">Add the price and registration date to see monthly costs.</p>`}
+    <p class="muted small">All in, with depreciation, fuel, maintenance and parking: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add the price and registration date'}.</p>` : b?.cashOnly ? `<p class="muted"><b>Pay in full.</b> ${esc(b.reason)}. ${o.coe?.state === 'unknown' ? 'Ask the seller for the COE expiry date and edit the car.' : 'When the COE ends it must be renewed (pay the PQP) or the car scrapped.'}</p>` : `<p class="muted">Add the price and registration date to see monthly costs.</p>`}
     ${c.notes ? `<p style="white-space:pre-line;background:var(--surface-2);padding:10px 12px;border-radius:10px">${esc(c.notes)}</p>` : ''}`;
   const url = httpsOnly(c.url);
   $('#d-open').hidden = !url; if (url) $('#d-open').href = url;

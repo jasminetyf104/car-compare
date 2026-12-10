@@ -9,7 +9,11 @@ const DAY = 864e5;
 const money = (n) => (n == null || isNaN(n) ? '—' : 'S$' + Math.round(n).toLocaleString('en-SG'));
 const num = (n, unit = '') => (n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('en-SG') + unit);
 const km = (n) => num(n, ' km');
-const yrs = (n) => (n == null ? '—' : `${Math.floor(n)}y ${Math.round((n % 1) * 12)}m`);
+const yrs = (n) => {
+  if (n == null) return '—';
+  const months = Math.round(n * 12);
+  return months < 12 ? `${months}m` : `${Math.floor(months / 12)}y ${months % 12}m`;
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '#');
 const EST = '<span class="est-tag">est.</span>';
@@ -242,12 +246,13 @@ function renderResults() {
   const list = sortList(inBudget.filter((l) => CarFilters.passes(l, state.filters)), $('#sort').value);
   state.shown = list;
   const overBudget = all.length - inBudget.length;
+  const cashOnly = state.budget === 'monthly' ? all.filter((l) => l._budget?.cashOnly && !inBudget.includes(l)).length : 0;
   const filteredOut = inBudget.length - list.length;
   $('#results-toolbar').hidden = !all.length;
   renderFilterChips(list.length, inBudget.length);
   const bySrc = list.reduce((m, l) => ((m[l.source] = (m[l.source] || 0) + 1), m), {});
   const notes = [
-    overBudget && `${overBudget} outside your monthly budget`,
+    overBudget && `${overBudget} outside your monthly budget${cashOnly ? ` (${cashOnly} need paying in full: COE ending, expired or not stated)` : ''}`,
     filteredOut && `${filteredOut} hidden by filters`,
   ].filter(Boolean);
   $('#results-count').innerHTML =
@@ -276,7 +281,7 @@ function renderResults() {
         ${monthlyLine(l._budget, incl)}
         <div class="specs">
           <div class="spec"><small>Mileage</small><span>${l.mileage ? num(l.mileage / 1000) + 'k km' : '—'}</span></div>
-          <div class="spec"><small>COE left</small><span>${yrs(l.coeYearsLeft)}</span></div>
+          <div class="spec"><small>COE left</small><span>${coeText(l)}</span></div>
           <div class="spec"><small>Registered</small><span>${l.regDate ? monthYear(l.regDate) : '—'}</span></div>
         </div>
         <div class="card-actions">
@@ -481,11 +486,33 @@ $('#save-search').addEventListener('click', async () => {
   renderSaveRow();
 });
 
+// What to know when the COE is nearly over, over, or renewed for an unstated period.
+function coeAdvice(c, l) {
+  if (!c || c.state === 'ok') return '';
+  const text = {
+    ending: `Only ${yrs(l.coeYearsLeft)} of COE left. When it ends you must renew it (pay the Prevailing Quota Premium for 5 or 10 more years) or scrap the car. Most lenders won’t finance a car with under a year left, so expect to pay in full. Depreciation over such a short time is high.`,
+    expired: `This car has no COE left. It can’t be driven until the COE is renewed (paying the Prevailing Quota Premium) or it’s scrapped. Ask the seller who pays for the renewal.`,
+    unknown: `This car is over 10 years old, so its COE has been renewed, but the listing doesn’t say until when. Ask the seller for the COE expiry date: the loan, depreciation and monthly cost all depend on it.`,
+  }[c.state];
+  return `<section class="detail-section coe-advice ${c.state}"><h3>${c.state === 'expired' ? 'COE has run out' : c.state === 'ending' ? 'COE ending soon' : 'COE end date unknown'}</h3><p>${text}</p></section>`;
+}
+
+// COE left, with a warning when it's nearly over, already over, or (renewed) not stated.
+function coeText(l) {
+  const c = CarCosts.coeStatus(l);
+  if (c.state === 'unknown') return '<span class="coe-warn" title="Over 10 years old, so the COE has been renewed, but the listing doesn’t say until when">Renewed · ask</span>';
+  if (c.state === 'expired') return '<span class="coe-bad" title="No COE left: it must be renewed (pay the PQP) or scrapped">Expired</span>';
+  const text = yrs(l.coeYearsLeft) + (l.coeAssumed ? '*' : '');
+  if (c.state === 'ending') return `<span class="coe-warn" title="Under a year of COE left: plan to renew (pay the PQP) or scrap soon">${text}</span>`;
+  return c.renewed ? `${text} <small class="coe-note">renewed</small>` : text;
+}
+
 function monthlyLine(b, incl) {
+  if (b?.cashOnly) return `<div class="monthly cash"><b>Pay in full</b><small>${esc(b.reason)}</small></div>`;
   if (!b || !b.instalment) return '';
   const what = incl
     ? `loan ${money(b.instalment)} + insurance ${money(b.insurance)} + road tax ${b.roadTax != null ? money(b.roadTax) : '?'}`
-    : `loan over ${b.years} yr${b.years === 1 ? '' : 's'}, ${money(b.downpayment)} down`;
+    : `loan over ${b.months % 12 ? `${b.months} mths` : `${b.months / 12} yr${b.months === 12 ? '' : 's'}`}, ${money(b.downpayment)} down`;
   return `<div class="monthly"><b>≈ ${money(b.total)}/mth</b><small>${esc(what)}${b.estimated ? ' · est.' : ''}</small></div>`;
 }
 
@@ -587,7 +614,7 @@ const SECTIONS = [
   ['Price & value', [
     { label: 'Asking price', key: true, best: 'min', get: (c) => ({ v: c.price, html: money(c.price) }) },
     { label: 'Depreciation / yr', key: true, best: 'min', get: (c, o) => ({ v: o.yearly.depreciation, html: money(o.yearly.depreciation), est: c.depreciationComputed || c.depreciation == null, sub: !(c.depreciationComputed || c.depreciation == null) ? 'as listed' : o.parf ? `after ${money(o.parf)} PARF` : o.age > 10 ? 'COE renewed, no PARF' : 'no PARF counted: add ARF' }) },
-    { label: 'COE left', best: 'max', get: (c) => ({ v: c.coeYearsLeft, html: yrs(c.coeYearsLeft), sub: c.regDate ? `reg ${c.regDate}` : '' }) },
+    { label: 'COE left', best: 'max', get: (c) => ({ v: c.coeYearsLeft, html: coeText(c), sub: c.regDate ? `reg ${c.regDate}` : '' }) },
     { label: 'PARF at COE end', best: 'max', get: (c, o) => ({ v: o.parf, html: money(o.parf), est: !!c.parfComputed, sub: o.age > 10 ? 'COE renewed: no PARF' : c.arf ? `from ARF ${money(c.arf)}` : 'add ARF to work out' }) },
     { label: 'OMV', get: (c) => ({ v: c.omv, html: money(c.omv) }) },
     { label: 'ARF', get: (c) => ({ v: c.arf, html: money(c.arf) }) },
@@ -895,7 +922,7 @@ function openCar(l) {
     </div>
     <div class="facts">
       ${fact('Registered', monthYear(l.regDate))}
-      ${fact('COE left', yrs(l.coeYearsLeft))}
+      ${fact('COE left', coeText(l))}
       ${fact('Mileage', km(l.mileage))}
       ${fact('Owners', l.owners ?? '—')}
       ${fact('Engine', l.engineCc ? num(l.engineCc, ' cc') : l.powerKw ? num(l.powerKw, ' kW') : '—')}
@@ -909,13 +936,14 @@ function openCar(l) {
     ${b && b.instalment ? `<section class="detail-section">
       <h3>About ${money(b.total)} a month</h3>
       <div class="breakdown">
-        <div><span>Loan, ${b.years} yr${b.years === 1 ? '' : 's'} (${money(b.downpayment)} down)</span><span>${money(b.instalment)}</span></div>
+        <div><span>Loan, ${b.months % 12 ? `${b.months} months` : `${b.months / 12} yr${b.months === 12 ? '' : 's'}`} (${money(b.downpayment)} down)</span><span>${money(b.instalment)}</span></div>
         <div><span>Insurance${o.insurance?.estimated ? ' (rough guide)' : ''}</span><span>${money(b.insurance)}</span></div>
         <div><span>Road tax</span><span>${b.roadTax != null ? money(b.roadTax) : 'add engine size'}</span></div>
         <div><span>Total each month</span><span>${money(b.total)}</span></div>
       </div>
-      <p class="muted small-text" style="margin-top:6px">Full cost to own, including fuel, parking and depreciation: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add COE left to work out'}. Loan terms come from Compare, under Your assumptions.</p>
+      <p class="muted small-text" style="margin-top:6px">Full cost to own, including fuel, parking and depreciation: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add COE left to work out'}. Loan terms come from Compare, under Your assumptions.${b.months && b.months < 84 && (l.coeYearsLeft ?? 99) < 7 ? ` The loan is limited to ${b.months} months because a car loan can’t run past the COE.` : ''}</p>
     </section>` : ''}
+    ${coeAdvice(o.coe, l)}
     ${(() => {
       const m = o.maintenance;
       if (!m) return '';

@@ -377,8 +377,11 @@ function prepared(c) {
   const car = { ...c };
   if (car.coeYearsLeft == null && car.regDate) {
     const left = 10 - CarCosts.ageYears(car.regDate);
-    car.coeYearsLeft = left > 0 ? Math.round(left * 100) / 100 : 0;
-    car.coeAssumed = true;
+    // Past 10 years the COE was renewed: its end date is unknown, not "0 left".
+    if (left > 0) {
+      car.coeYearsLeft = Math.round(left * 100) / 100;
+      car.coeAssumed = true;
+    }
   }
   if (car.parf == null) car.parf = CarCosts.parfAtCoeEnd(car);
   return car;
@@ -450,12 +453,12 @@ function openDetail(c) {
     ${car.coeAssumed ? '<p class="muted small" style="margin:-4px 0 10px">*Assumes the original 10-year COE. Edit the car if it was renewed.</p>' : ''}
     ${b && b.instalment ? `<h3 style="font-size:19px;margin:6px 0 8px">About ${money(b.total)} a month</h3>
     <div class="brk">
-      <div><span>Loan over ${b.years} yr${b.years === 1 ? '' : 's'}, ${money(b.downpayment)} down</span><span>${money(b.instalment)}</span></div>
+      <div><span>Loan over ${b.months % 12 ? b.months + ' months' : b.months / 12 + (b.months === 12 ? ' yr' : ' yrs')}, ${money(b.downpayment)} down</span><span>${money(b.instalment)}</span></div>
       <div><span>Insurance${o.insurance?.estimated ? ' (rough guide)' : ''}</span><span>${money(b.insurance)}</span></div>
       <div><span>Road tax</span><span>${b.roadTax != null ? money(b.roadTax) : 'add engine size'}</span></div>
       <div class="tot"><span>Each month</span><span>${money(b.total)}</span></div>
     </div>
-    <p class="muted small">All in, with depreciation, fuel, maintenance and parking: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add the price and registration date'}.</p>` : `<p class="muted">Add the price and registration date to see monthly costs.</p>`}
+    <p class="muted small">All in, with depreciation, fuel, maintenance and parking: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add the price and registration date'}.</p>` : b?.cashOnly ? `<p class="muted"><b>Pay in full.</b> ${esc(b.reason)}. ${o.coe?.state === 'unknown' ? 'Ask the seller for the COE expiry date and edit the car.' : 'When the COE ends it must be renewed (pay the PQP) or the car scrapped.'}</p>` : `<p class="muted">Add the price and registration date to see monthly costs.</p>`}
     ${c.notes ? `<p style="white-space:pre-line;background:var(--surface-2);padding:10px 12px;border-radius:10px">${esc(c.notes)}</p>` : ''}`;
   const url = httpsOnly(c.url);
   $('#d-open').hidden = !url; if (url) $('#d-open').href = url;

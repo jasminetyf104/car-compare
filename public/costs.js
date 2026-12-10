@@ -109,26 +109,55 @@
     return parfRebate(car.arf, car.regDate, Math.min(ageAtEnd, 10));
   }
 
+  // ---------- COE ----------
+  /**
+   * Where the car's COE stands:
+   *  ok       more than a year left
+   *  ending   under a year left: plan to renew (pay the PQP) or scrap soon
+   *  expired  no COE left: it must be renewed or scrapped before it can be driven
+   *  unknown  over 10 years old and the listing doesn't say how long the renewed COE runs
+   */
+  function coeStatus(car) {
+    const age = ageYears(car.regDate);
+    const left = car.coeYearsLeft;
+    if (left == null) return { state: age != null && age >= 10 ? 'unknown' : 'ok', months: null, renewed: age != null && age >= 10 };
+    const months = Math.max(0, Math.floor(left * 12));
+    const renewed = age != null && age > 10.1;
+    if (left <= 0.02) return { state: 'expired', months: 0, renewed };
+    if (left < 1) return { state: 'ending', months, renewed };
+    return { state: 'ok', months, renewed };
+  }
+
   // ---------- loan ----------
+  // A car loan can't run past the end of the COE, and lenders rarely finance a car with under a
+  // year of COE left. The tenure is counted in months, so 1y 11m left allows a 23-month loan.
   function loan(car, s = DEFAULTS) {
     if (!car.price) return null;
     const age = ageYears(car.regDate) || 0;
     const applicableOmv = car.omv != null ? Math.max(0, car.omv * (1 - (age * 12) / 120)) : null;
     const maxPct = applicableOmv == null ? 70 : applicableOmv <= 20000 ? 70 : 60;
     const pct = s.loanPct === 'max' ? maxPct : Math.min(Number(s.loanPct) || 0, maxPct);
-    const years = Math.max(0, Math.min(s.loanYears || 7, 7, Math.floor(car.coeYearsLeft ?? 7)));
+    const coe = coeStatus(car);
+    const coeMonths = coe.months != null ? coe.months : coe.state === 'unknown' ? 0 : 84;
+    const months = Math.max(0, Math.min((s.loanYears || 7) * 12, 84, coeMonths));
     const principal = Math.round((car.price * pct) / 100);
-    if (!principal || !years) {
-      return { pct: 0, maxPct, years: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null };
+    if (pct > 0 && months < 12) {
+      const why = coe.state === 'unknown' ? 'COE renewal period not stated' : coe.state === 'expired' ? 'COE has run out' : `COE ends in ${months} month${months === 1 ? '' : 's'}`;
+      return { pct: 0, maxPct, years: 0, months: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null, cashOnly: true, reason: `${why}: usually needs paying in full` };
     }
+    if (!principal || !months) {
+      return { pct: 0, maxPct, years: 0, months: 0, principal: 0, downpayment: car.price, monthly: 0, interestTotal: 0, interestPerYear: 0, omvKnown: car.omv != null };
+    }
+    const years = months / 12;
     const interestTotal = principal * (s.interestRate / 100) * years; // flat rate, SG convention
     return {
       pct,
       maxPct,
-      years,
+      years: Math.round(years * 10) / 10,
+      months,
       principal,
       downpayment: car.price - principal,
-      monthly: Math.round((principal + interestTotal) / (years * 12)),
+      monthly: Math.round((principal + interestTotal) / months),
       interestTotal: Math.round(interestTotal),
       interestPerYear: Math.round(interestTotal / years),
       omvKnown: car.omv != null,
@@ -251,8 +280,11 @@
     const fuel = fuelCost(car, s);
     const ln = loan(car, s);
     const maint = maintenance(car, s);
+    const coe = coeStatus(car);
     let dep = car.depreciation;
     if (dep == null && car.price && car.coeYearsLeft > 0) dep = Math.round((car.price - (parf || 0)) / car.coeYearsLeft);
+    // With no COE left (or its length unknown) there's no period to spread the price over.
+    if (coe.state === 'expired' || (coe.state === 'unknown' && car.depreciationComputed)) dep = null;
 
     const yearly = {
       depreciation: dep,
@@ -267,6 +299,7 @@
     const total = known.reduce((a, b) => a + b, 0);
     return {
       age,
+      coe,
       parf,
       roadTax: rt,
       insurance: ins,
@@ -290,6 +323,7 @@
     s = { ...DEFAULTS, ...s };
     const ln = loan(car, s);
     if (!ln) return null;
+    if (ln.cashOnly) return { cashOnly: true, reason: ln.reason, total: null, instalment: null, downpayment: car.price, years: 0, months: 0 };
     const rtAmount = car.roadTaxStated || roadTax(car)?.amount || null;
     const ins = insuranceEstimate(car, s);
     const insurance = ins ? Math.round(ins.amount / 12) : null;
@@ -302,6 +336,7 @@
       total,
       downpayment: ln.downpayment,
       years: ln.years,
+      months: ln.months,
       // true when part of the figure is a guess (no OMV for the loan cap, or estimated road tax/insurance)
       estimated: !ln.omvKnown || (includeRunning && (!car.roadTaxStated || (ins && ins.estimated))),
       missing: includeRunning && road == null ? 'road tax' : null,
@@ -322,5 +357,5 @@
     return Math.ceil((maxMonthly * years * 12) / ((pct / 100) * (1 + (s.interestRate / 100) * years)));
   }
 
-  return { DEFAULTS, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
+  return { DEFAULTS, coeStatus, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
 });
