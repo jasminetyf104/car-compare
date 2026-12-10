@@ -98,24 +98,35 @@ test('after a block, the next pages go straight to the helper', async () => {
   f._setHelper(null);
 });
 
-test('sgcarmart: results drawn by JavaScript are read through the helper with rendering on', async () => {
+test('sgcarmart: cars are read from the page data stream with one plain request', async () => {
   const sg = require('../lib/sources/sgcarmart');
-  const SHELL = '<html><div id="__next"></div><script src="/_next/static/chunks/main.js"></script></html>';
-  const RENDERED = `<div><a href="/used-cars/info/subaru-impreza-16i-1500001/">Subaru Impreza 1.6i</a><span>$68,800</span>
-    <a href="/used-cars/info/1500002">Subaru Impreza 2.0i-S</a><span>$79,800</span></div>`;
+  // Shaped like sgcarmart's Dec 2026 results page: no car links in the HTML, records in __next_f chunks.
+  const rec = (id, extra) => JSON.stringify({ id, link: `https://www.sgcarmart.com/used-cars/info/subaru-impreza-${id}/?dl=1`, ...extra });
+  const stream = `8a5:${rec(1554256, { car_model: 'Subaru Impreza 5D 2.0i-S EyeSight', price: 33988, depreciation: 13350, registration_date: '29-Dec-2018', engine_capacity: '1,995 cc', date: '10-Dec-2026', type: 'Hatchback', mileage: 109000, fuel_type: 'Petrol', transmission: 'Auto', owners: '1 Owner', image: 'https://i.i-sgcm.com/cars_used/202611/1554256_1.jpg', coeLeft: '2y ', make: 'Subaru', model: 'Impreza' })}\n8a6:{"dealer_code":5088,"name":"A Dealer"}\n8b1:${rec(1446039, { car_model: 'Subaru Impreza 5D 2.0A', price: 29800, mileage: 'N.A.', owners: '5 Owners', coeLeft: '1y 11m' })}\n`;
+  const half = Math.floor(stream.length / 2);
+  const push = (t) => `<script>self.__next_f.push([1,${JSON.stringify(t)}])</script>`;
+  const PAGE = `<html><div id="__next"></div>${push(stream.slice(0, half))}${push(stream.slice(half))}</html>`;
 
-  // No helper: a clear "needs a helper" error instead of silently finding nothing.
-  f._setHelper(null);
-  mock(() => ok(SHELL));
-  await assert.rejects(sg.search('Subaru Impreza', {}), (e) => e.needsHelper);
-
-  // ScraperAPI: one request, with render=true.
   f._clearCache();
   f._setHelper(f._helperFromEnv({ SCRAPERAPI_KEY: 'key' }));
-  const calls = mock((u) => (u.includes('render=true') ? ok(RENDERED) : ok(SHELL)));
+  const calls = mock((u) => (u.startsWith('https://api.scraperapi.com') ? ok(PAGE) : status(403)));
   const cars = await sg.search('Subaru Impreza', {});
-  assert.strictEqual(calls.length, 1);
-  assert.ok(calls[0].startsWith('https://api.scraperapi.com/') && calls[0].includes('render=true'));
-  assert.deepStrictEqual(cars.map((c) => [c.id, c.price]), [['sgcarmart:1500001', 68800], ['sgcarmart:1500002', 79800]]);
+  assert.ok(calls.every((u) => !u.includes('render=true')), 'no expensive JavaScript rendering');
+  assert.strictEqual(cars.length, 2);
+  const [a, b] = cars;
+  assert.deepStrictEqual(
+    [a.id, a.title, a.price, a.depreciation, a.regDate, a.engineCc, a.mileage, a.owners, a.coeYearsLeft, a.transmission, a.vehicleType, a.postedAt],
+    ['sgcarmart:1554256', 'Subaru Impreza 5D 2.0i-S EyeSight', 33988, 13350, '2018-12-29', 1995, 109000, 1, 2, 'Auto', 'Hatchback', '2026-12-09T16:00:00.000Z']
+  );
+  assert.strictEqual(a.image, 'https://i.i-sgcm.com/cars_used/202611/1554256_1.jpg');
+  assert.strictEqual(b.mileage, null, '"N.A." mileage is unknown, not zero');
+  assert.strictEqual(b.owners, 5);
+  assert.strictEqual(b.coeYearsLeft, 1.92);
+
+  // A page with the data stream but no cars is a real "no results": no paid retry.
+  f._clearCache();
+  const calls2 = mock((u) => (u.startsWith('https://api.scraperapi.com') ? ok(`<html>${push('0:{"x":1}\n')}</html>`) : status(403)));
+  assert.deepStrictEqual(await sg.search('Nothing Like This', {}), []);
+  assert.ok(calls2.every((u) => !u.includes('render=true')));
   f._setHelper(null);
 });
