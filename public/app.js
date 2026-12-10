@@ -285,7 +285,7 @@ function renderResults() {
           <div class="spec"><small>Registered</small><span>${l.regDate ? monthYear(l.regDate) : '—'}</span></div>
         </div>
         <div class="card-actions">
-          <button class="btn ${added ? 'added' : 'primary'}" data-add aria-pressed="${added}">${added ? '✓ In compare' : 'Add to compare'}</button>
+          <button class="btn ${added ? 'added' : 'primary'}" data-add aria-pressed="${added}" aria-label="${added ? 'In compare' : 'Add to compare'}">${added ? '<span class="lbl-long">✓ In compare</span><span class="lbl-short">✓ Added</span>' : '<span class="lbl-long">Add to compare</span><span class="lbl-short">+ Compare</span>'}</button>
           <button class="btn share" data-share aria-label="Share this car">${SHARE_SVG}</button>
         </div>
       </div>
@@ -930,7 +930,9 @@ function openCar(l) {
     ${l.image ? `<img class="detail-img" src="${esc(l.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" />` : ''}
     <div class="detail-price">
       ${plate(l.price, 'lg')}
-      <div class="dep-line"><b>${money(o.yearly.depreciation)}/yr</b>depreciation${l.depreciationComputed || l.depreciation == null ? ' (estimated)' : ''}</div>
+      <div class="dep-line">${o.yearly.depreciation != null
+        ? `<b>${money(o.yearly.depreciation)}/yr</b>depreciation${l.depreciationComputed || l.depreciation == null ? ' (estimated)' : ''}`
+        : `<b>Depreciation unknown</b>${o.coe?.state === 'unknown' ? 'ask when the COE ends' : o.coe?.state === 'expired' ? 'the COE has run out' : 'needs the registration date'}`}</div>
     </div>
     <div class="facts">
       ${fact('Registered', monthYear(l.regDate))}

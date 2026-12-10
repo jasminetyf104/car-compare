@@ -248,7 +248,7 @@ tbody th[scope=row] {
 thead th { position: sticky; left: 0; z-index: 2; background: var(--surface); min-width: 120px; box-shadow: 1px 0 0 var(--line); }
 thead td { padding-top: 12px; }
 thead .car-head img, thead .car-head .ph { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 10px; display: block; margin-bottom: 8px; background: var(--surface-2); }
-thead .car-head a { font-weight: 650; text-decoration: none; display: block; margin: 6px 0 2px; line-height: 1.3; }
+thead .car-head a { font-weight: 650; text-decoration: none; display: flex; align-items: center; min-height: 36px; margin: 2px 0; line-height: 1.3; }
 .cell-actions { display: flex; gap: 4px; margin-top: 6px; }
 tr.section th { background: var(--surface-2); color: var(--ink); font-size: 12px; font-weight: 750; position: sticky; left: 0; }
 tr.section td { background: var(--surface-2); }
@@ -353,14 +353,15 @@ summary .bell::before { content: "🔔"; }
 .tg-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .test-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.alert { display: grid; grid-template-columns: 34px 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); }
+.alert { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); }
 .alert.unread { background: var(--accent-soft); }
 .alert .ico { grid-row: 1 / span 3; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); font-size: 17px; }
 .alert b { font-size: 14px; }
 .alert .when { font-size: 11.5px; color: var(--muted); }
 .alert p { margin: 0; font-size: 13px; color: var(--ink-2); white-space: pre-line; }
-.alert .cars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.alert .cars a { font-size: 12.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert .cars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; min-width: 0; }
+.alert .cars a { min-width: 0; }
+.alert .cars a { display: inline-flex; align-items: center; min-height: 34px; font-size: 12.5px; font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .switch.inline { grid-column: 1 / -1; font-size: 14px; color: var(--ink); flex-direction: row !important; }
 .dialog-body .chips .chip span { padding: 7px 11px; font-size: 13px; }
 @media (max-width: 520px) { .tabs button { font-size: 14px; } .tabs b { margin-left: 2px; min-width: 18px; font-size: 11px; line-height: 18px; } .tg-fields { grid-template-columns: 1fr; } .save-row { flex-wrap: wrap; } }
@@ -526,7 +527,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink-2); box-shad
 @media (max-width: 760px) { .toasts { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); } }
 .toast { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 10px 10px 16px; font-size: 14.5px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.5); animation: sheet-up .2s ease; }
 @media (prefers-color-scheme: dark) { .toast { background: #eef0f3; color: #1f2328; } }
-.toast button { background: none; border: 0; color: var(--accent); font: 700 14.5px var(--font); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.toast button { background: none; border: 0; color: var(--accent); font: 700 14.5px var(--font); padding: 6px 12px; min-height: 40px; border-radius: 8px; cursor: pointer; flex: none; }
 @media (prefers-color-scheme: dark) { .toast button { color: #7a5200; } }
 
 /* compare tab additions */
@@ -661,7 +662,8 @@ legend { font-family: var(--display); font-stretch: 82%; font-size: 17px; }
   .results.list .thumb .badge { font-size: 9.5px; padding: 1px 5px; }
   .results.list .plate { font-size: 16px; }
   .results.list .spec:nth-child(3) { display: none; }
-  .results.list .card-actions [data-add] { padding: 0 10px; }
+  .results.list .card-actions [data-add] { padding: 0 9px; font-size: 13.5px; white-space: nowrap; flex: 0 0 auto; }
+  .results.list .card-actions { gap: 6px; }
 }
 
 /* ---------- sign-in ---------- */
@@ -774,4 +776,11 @@ input[type="radio"], input[type="checkbox"] { width: auto; }
   .results.list .dep b { font-size: 13px; }
   .results.list .dep .dep-unit, .results.list .dep.dep-none { font-size: 10.5px; }
   .results.list .dep-est { display: none; }
+}
+
+/* Narrow list rows: shorter button labels so nothing is cut off */
+.lbl-short { display: none; }
+@media (max-width: 520px) {
+  .results.list .lbl-long { display: none; }
+  .results.list .lbl-short { display: inline; }
 }

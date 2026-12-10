@@ -119,7 +119,7 @@ const Account = (() => {
     b.addEventListener('click', openSheet);
     const welcome = sessionStorage.getItem('cc-welcome');
     sessionStorage.removeItem('cc-welcome');
-    if (welcome === 'admin') setTimeout(() => toast('You’re the admin. Invite friends from your account.', 'Invite', openSheet, 9000), 600);
+    if (welcome === 'admin') setTimeout(() => toast('You’re the admin. Invite friends from your account.', 'Invite', openSheet, 6000), 600);
     if (welcome === 'friend') setTimeout(() => toast(`Welcome, ${me.user.name}! Search a model to get started.`), 600);
   }
 
