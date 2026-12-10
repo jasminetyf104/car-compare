@@ -71,7 +71,7 @@ test('Quotz final bids parse', () => {
 
 test('sgcarmart: current search address first, new-style car links parse', () => {
   const urls = sgcarmart._urls('Honda Vezel');
-  assert.strictEqual(urls[0], 'https://www.sgcarmart.com/used-cars/listing?q=Honda+Vezel');
+  assert.strictEqual(urls[0], 'https://www.sgcarmart.com/used-cars/listing?q=Honda+Vezel&limit=100');
   assert.ok(urls[1].includes('/used_cars/listing.php?MOD=Honda+Vezel')); // old address only as a fallback
   const html = `<div><a href="/used-cars/info/honda-fit-13a-g-1486668/?dl=2642">Honda Fit 1.3A G F-Package</a><span>$64,800</span>
       <span>Depreciation $13,300 /yr</span><span>Reg Date 01-May-2019 (2yrs 5mths COE left)</span><span>Mileage 88,000 km</span></div>

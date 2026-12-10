@@ -130,3 +130,22 @@ test('sgcarmart: cars are read from the page data stream with one plain request'
   assert.ok(calls2.every((u) => !u.includes('render=true')));
   f._setHelper(null);
 });
+
+test('sgcarmart: asks for 100 per page and fetches the remaining pages', async () => {
+  const sg = require('../lib/sources/sgcarmart');
+  const push = (t) => `<script>self.__next_f.push([1,${JSON.stringify(t)}])</script>`;
+  const page = (n, ids) =>
+    `<html>${push(ids.map((id) => `${id.toString(16)}:${JSON.stringify({ id, link: `https://www.sgcarmart.com/used-cars/info/subaru-impreza-${id}/`, car_model: 'Subaru Impreza ' + id, price: 30000 + id % 1000 })}`).join('\n') + `\nm:{"current_page":${n},"from":1,"last_page":3,"per_page":100,"to":100,"total":250}\n`)}</html>`;
+  const ids = (from, count) => Array.from({ length: count }, (_, i) => 1500000 + from + i);
+  f._clearCache();
+  f._setHelper(null);
+  const calls = mock((u) => {
+    const p = Number(new URL(u).searchParams.get('page') || 1);
+    return ok(page(p, p === 1 ? ids(0, 100) : p === 2 ? ids(100, 100) : ids(200, 50)));
+  });
+  const cars = await sg.search('Subaru Impreza', {});
+  assert.strictEqual(new URL(calls[0]).searchParams.get('limit'), '100');
+  assert.strictEqual(calls.length, 3);
+  assert.strictEqual(cars.length, 250);
+  assert.strictEqual(new Set(cars.map((c) => c.id)).size, 250);
+});
