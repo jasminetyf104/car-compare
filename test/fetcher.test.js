@@ -149,3 +149,42 @@ test('sgcarmart: asks for 100 per page and fetches the remaining pages', async (
   assert.strictEqual(cars.length, 250);
   assert.strictEqual(new Set(cars.map((c) => c.id)).size, 250);
 });
+
+test('a helper failure (e.g. ScraperAPI 500) is retried, and a recent copy is used if all tries fail', async () => {
+  f._clearCache();
+  f._setHelper(f._helperFromEnv({ SCRAPERAPI_KEY: 'key', FETCH_HELPER: 'always' }));
+  let tries = 0;
+  mock(() => (++tries < 3 ? status(500, 'Request failed') : ok(LISTING)));
+  assert.strictEqual(await f.fetchText('https://www.sgcarmart.com/flaky'), LISTING);
+  assert.strictEqual(tries, 3, 'two failures, then success');
+
+  // All tries fail, nothing saved: a clear error.
+  f._clearCache();
+  tries = 0;
+  mock(() => (++tries, status(500)));
+  await assert.rejects(f.fetchText('https://www.sgcarmart.com/down'), (e) => e.helper && /Try again/.test(e.message));
+  assert.strictEqual(tries, 3);
+
+  // A bad key is not retried.
+  tries = 0;
+  mock(() => (++tries, status(401, 'Invalid API key')));
+  await assert.rejects(f.fetchText('https://www.sgcarmart.com/key'), /Check the API key/);
+  assert.strictEqual(tries, 1);
+  f._setHelper(null);
+});
+
+test('if a fresh read fails, a copy from the last few hours is shown instead of nothing', async () => {
+  f._clearCache();
+  f._setHelper(f._helperFromEnv({ SCRAPERAPI_KEY: 'key', FETCH_HELPER: 'always' }));
+  mock(() => ok(LISTING));
+  await f.fetchText('https://www.sgcarmart.com/stale');
+  const realNow = Date.now;
+  Date.now = () => realNow() + 2 * 60 * 60 * 1000; // two hours later: the 30-minute copy has expired
+  try {
+    mock(() => status(500));
+    assert.strictEqual(await f.fetchText('https://www.sgcarmart.com/stale'), LISTING);
+  } finally {
+    Date.now = realNow;
+    f._setHelper(null);
+  }
+});

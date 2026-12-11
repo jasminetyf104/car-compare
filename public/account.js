@@ -252,13 +252,13 @@ const Account = (() => {
     if (!info) return '';
     const u = info.usage;
     const month = new Date(u.month + '-01').toLocaleDateString('en-SG', { month: 'long' });
-    const counts = `${month}: ${u.direct} direct${info.helper ? `, ${u.helper} through ${esc(info.helper.service)}` : ''}${u.blocked ? `, ${u.blocked} blocked` : ''}${u.helperFailed ? `, ${u.helperFailed} helper failures` : ''}.`;
+    const counts = `${month}: ${u.direct} direct${info.helper ? `, ${u.helper} through ${esc(info.helper.service)}` : ''}${u.blocked ? `, ${u.blocked} blocked` : ''}${u.helperRetry ? `, ${u.helperRetry} retried` : ''}${u.helperFailed ? `, ${u.helperFailed} failed after retries` : ''}${u.stale ? `, ${u.stale} shown from a recent copy` : ''}.`;
     const lead = info.helper
       ? `<b>Search helper: ${esc(info.helper.service)}</b>, used ${info.helper.mode === 'always' ? 'for every page' : 'only when a site blocks this server'}.`
       : u.blocked
         ? `<b>Sites are blocking this server.</b> Add a search helper so searches keep working (see DEPLOY.md, step 8).`
         : `<b>Searching directly.</b> No search helper set up, and none needed so far.`;
-    const last = u.last && (u.blocked || u.helperFailed) ? `<small>Last: ${esc(u.last.host)}, ${esc(u.last.result)}, ${when(u.last.at)}.</small>` : '';
+    const last = u.last && (u.blocked || u.helperFailed || u.helperRetry) ? `<small>Last: ${esc(u.last.host)}, ${esc(u.last.result)}, ${when(u.last.at)}.</small>` : '';
     return `<p class="ac-sub">Searching</p><div class="ac-health${!info.helper && u.blocked ? ' needs-helper' : ''}"><p>${lead}</p><small>${counts}</small>${last}</div>`;
   }
 
