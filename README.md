@@ -2,7 +2,7 @@
 
 Search used cars on **sgcarmart** and **Carousell** at the same time, shortlist the ones you like, and compare them side by side: price, annual depreciation, COE left, mileage, km per year, owners, engine, PARF. The best value in each row is highlighted.
 
-No dependencies: it only needs Node 18 or newer.
+No dependencies: it only needs Node 20 or newer.
 
 ## Run it on your Mac
 
@@ -149,9 +149,14 @@ Figures tagged **est.** were worked out by the app because the listing didn't st
 | Road tax | LTA formula by engine cc (petrol); by kW plus a $700/yr EV levy (electric); hybrids pay the higher of the two. All × 0.782. +10% a year for cars over 10 years old, up to +50%. |
 | PARF rebate | % of ARF by the car's age when it's scrapped. COEs from Feb 2026's second bidding exercise onwards: 30% down to 5%, capped at $30k. Registered 15 Feb 2023 to Feb 2026: 75% down to 50%, capped at $60k. Earlier cars: 75% down to 50%, no cap. Nothing after 10 years. |
 | Depreciation | (price − PARF at COE end) ÷ years of COE left, unless the listing states it. |
+| COE renewal | Prevailing Quota Premium: the average premium over the last 3 full months, for the car's category. 10 more years costs all of it, 5 more years half (and can only be done once). Renewing gives up the PARF rebate. |
 | Loan | MAS limits: up to 70% of the price if the age-adjusted OMV is $20k or less, otherwise 60%. Up to 7 years, and no longer than the COE left. Flat interest rate. |
 | Insurance | A rough guide based on the car's value. Put in a real quote for accurate figures. |
 | Fuel | Your yearly km ÷ the car's km/L (or a typical figure for its engine size) × petrol price. |
+
+**COE left counts down.** The figure is stored with the day it was noted, so cars you saved months ago show today's COE left, depreciation and loan, not the old ones.
+
+**Renewing the COE.** Open a car with under 3 years of COE left to see roughly what 5 or 10 more years would cost, and what that makes the car cost per year.
 
 ## Market tab and price history
 

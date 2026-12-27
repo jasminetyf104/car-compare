@@ -128,6 +128,52 @@
     return { state: 'ok', months, renewed };
   }
 
+  /**
+   * COE left today for a car whose "COE left" was noted earlier. The stored figure is only true on the
+   * day it was noted, so a saved car would otherwise seem to keep the same COE for ever.
+   */
+  function coeLeftNow(coeYearsLeft, notedAt, now = Date.now()) {
+    const at = typeof notedAt === 'number' ? notedAt : Date.parse(notedAt || '');
+    if (coeYearsLeft == null || !isFinite(at) || now - at < 864e5) return coeYearsLeft;
+    return Math.round(Math.max(0, coeYearsLeft - (now - at) / YEAR_MS) * 100) / 100;
+  }
+
+  // Which COE category a car renews in. Cat A: up to 1,600 cc and 97 kW (130 bhp), or an EV up to 110 kW.
+  function coeCategory(car) {
+    const stated = String(car.category || '').match(/\b([AB])\b/i);
+    if (stated) return { category: stated[1].toUpperCase(), estimated: false };
+    const kw = car.powerKw || (car.powerBhp ? car.powerBhp * 0.7457 : null);
+    const ev = /electric/i.test(car.fuelType || '') && !/hybrid|petrol/i.test(car.fuelType || '');
+    if (ev) return kw ? { category: kw <= 110 ? 'A' : 'B', estimated: false } : null;
+    if (!car.engineCc) return null;
+    if (car.engineCc > 1600 || (kw && kw > 97.5)) return { category: 'B', estimated: false };
+    return { category: 'A', estimated: !kw }; // a small turbo engine can still be Cat B
+  }
+
+  /**
+   * What it would cost to keep the car after its COE ends, at today's Prevailing Quota Premium:
+   * the average premium over the last 3 full months. 10 years costs all of it, 5 years half.
+   * `results` are the COE rows from /api/coe. Null if the category or premiums aren't known.
+   */
+  function renewal(car, results, now = new Date()) {
+    const cat = coeCategory(car);
+    if (!cat || !results) return null;
+    const thisMonth = new Date(now.getTime() + 8 * 36e5).toISOString().slice(0, 7); // Singapore time
+    const rows = results.filter((r) => r.category === cat.category && r.month < thisMonth && r.premium > 0);
+    const months = [...new Set(rows.map((r) => r.month))].sort().slice(-3);
+    if (months.length < 3) return null;
+    const used = rows.filter((r) => months.includes(r.month));
+    const pqp = Math.round(used.reduce((a, r) => a + r.premium, 0) / used.length);
+    const left = car.coeYearsLeft;
+    const option = (years, cost) => ({
+      years,
+      cost,
+      // Price plus renewal, spread over all the years you'd have the car. No PARF: renewing gives it up.
+      perYear: car.price && left != null ? Math.round((car.price + cost) / (left + years)) : null,
+    });
+    return { ...cat, pqp, months, options: [option(10, pqp), option(5, Math.round(pqp / 2))] };
+  }
+
   // ---------- loan ----------
   // A car loan can't run past the end of the COE, and lenders rarely finance a car with under a
   // year of COE left. The tenure is counted in months, so 1y 11m left allows a 23-month loan.
@@ -275,7 +321,7 @@
     s = { ...DEFAULTS, ...s };
     const age = ageYears(car.regDate);
     const parf = parfAtCoeEnd(car);
-    const rt = roadTax(car);
+    const rt = car.roadTaxStated ? { amount: Math.round(car.roadTaxStated), basis: 'as listed', stated: true } : roadTax(car);
     const ins = insuranceEstimate(car, s);
     const fuel = fuelCost(car, s);
     const ln = loan(car, s);
@@ -307,6 +353,8 @@
       loan: ln,
       maintenance: maint,
       yearly,
+      // Costs left out of the total because the listing doesn't say enough to work them out
+      missing: [rt == null && 'road tax', ins == null && 'insurance'].filter(Boolean),
       totalPerYear: dep != null ? Math.round(total) : null,
       totalPerMonth: dep != null ? Math.round(total / 12) : null,
       cashOutPerMonth: Math.round(((ln ? ln.monthly * 12 : 0) + total - (dep || 0) - (ln ? ln.interestPerYear : 0)) / 12),
@@ -357,5 +405,5 @@
     return Math.ceil((maxMonthly * years * 12) / ((pct / 100) * (1 + (s.interestRate / 100) * years)));
   }
 
-  return { DEFAULTS, coeStatus, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
+  return { DEFAULTS, coeStatus, coeLeftNow, coeCategory, renewal, ownership, maintenance, monthlyBudget, maxPriceForMonthly, roadTax, roadTaxByCc, roadTaxByKw, parfRebate, parfAtCoeEnd, loan, insuranceEstimate, fuelCost, ageYears };
 });

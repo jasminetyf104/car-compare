@@ -784,3 +784,9 @@ input[type="radio"], input[type="checkbox"] { width: auto; }
   .results.list .lbl-long { display: none; }
   .results.list .lbl-short { display: inline; }
 }
+
+/* What renewing the COE would cost */
+.renew { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.renew > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.renew small, .renew span { font-size: 13px; }
+.renew b { font-size: 20px; font-variant-numeric: tabular-nums; }

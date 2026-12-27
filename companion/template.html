@@ -373,8 +373,10 @@ async function connect() {
 }
 
 // ---------- maths ----------
+// COE left was true on the day it was entered; count it down to today.
+const coeToday = (c) => CarCosts.coeLeftNow(c.coeYearsLeft, c.coeAsOf || c.createdAt);
 function prepared(c) {
-  const car = { ...c };
+  const car = { ...c, coeYearsLeft: coeToday(c) };
   if (car.coeYearsLeft == null && car.regDate) {
     const left = 10 - CarCosts.ageYears(car.regDate);
     // Past 10 years the COE was renewed: its end date is unknown, not "0 left".
@@ -578,7 +580,7 @@ function openEditor(car = null) {
   const f = $('#edit-form'); f.reset();
   $('#paste').value = ''; $('#found').textContent = '';
   $('#edit-h').textContent = car ? 'Edit car' : 'Add a car';
-  if (car) for (const el of f.elements) if (el.name && car[el.name] != null) el.value = car[el.name];
+  if (car) for (const el of f.elements) if (el.name && car[el.name] != null) el.value = el.name === 'coeYearsLeft' ? coeToday(car) : car[el.name];
   $('#edit').showModal();
 }
 $('#add-btn').addEventListener('click', () => openEditor());
@@ -592,7 +594,7 @@ $('#edit-form').addEventListener('submit', (e) => {
   }
   if (data.url && !httpsOnly(data.url)) data.url = null;
   const base = state.editing || { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), createdAt: Date.now(), inCompare: false };
-  saveCar({ ...base, ...data });
+  saveCar({ ...base, ...data, coeAsOf: Date.now() });
   $('#edit').close();
   toast(state.editing ? 'Car updated' : 'Car added');
 });

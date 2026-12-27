@@ -502,11 +502,32 @@ function depText(l) {
 function coeAdvice(c, l) {
   if (!c || c.state === 'ok') return '';
   const text = {
-    ending: `Only ${yrs(l.coeYearsLeft)} of COE left. When it ends you must renew it (pay the Prevailing Quota Premium for 5 or 10 more years) or scrap the car. Most lenders won’t finance a car with under a year left, so expect to pay in full. Depreciation over such a short time is high.`,
+    ending: `Only ${yrs(l.coeYearsLeft)} of COE left. ${c.renewed ? 'It has been renewed before: if that was for 5 years, it can’t be renewed again and the car must be scrapped. Ask the seller.' : 'When it ends you must renew it (pay the Prevailing Quota Premium for 5 or 10 more years) or scrap the car.'} Most lenders won’t finance a car with under a year left, so expect to pay in full. Depreciation over such a short time is high.`,
     expired: `This car has no COE left. It can’t be driven until the COE is renewed (paying the Prevailing Quota Premium) or it’s scrapped. Ask the seller who pays for the renewal.`,
     unknown: `This car is over 10 years old, so its COE has been renewed, but the listing doesn’t say until when. Ask the seller for the COE expiry date: the loan, depreciation and monthly cost all depend on it.`,
   }[c.state];
   return `<section class="detail-section coe-advice ${c.state}"><h3>${c.state === 'expired' ? 'COE has run out' : c.state === 'ending' ? 'COE ending soon' : 'COE end date unknown'}</h3><p>${text}</p></section>`;
+}
+
+// What keeping the car past its COE would cost, for cars with under 3 years left. Fills in once COE results load.
+async function fillRenewal(l) {
+  const box = $('#cs-renew');
+  const c = CarCosts.coeStatus(l);
+  if (!box || l.coeYearsLeft == null || l.coeYearsLeft >= 3) return;
+  try {
+    state.coe = state.coe || (await api('/api/coe'));
+  } catch {
+    return; // no COE data: leave the section out
+  }
+  const r = CarCosts.renewal(l, state.coe.results);
+  if (!r || state.openCar !== l) return;
+  const monthName = (m) => new Date(m + '-01').toLocaleDateString('en-SG', { month: 'short', year: 'numeric' });
+  box.innerHTML = `<h3>If you renew the COE</h3>
+    <div class="renew">${r.options
+      .map((x) => `<div><small>${x.years} more years</small><b>${money(x.cost)}</b>${x.perYear ? `<span>${money(x.perYear)}/yr with the price</span>` : ''}</div>`)
+      .join('')}</div>
+    <p class="muted small-text">Based on a Cat ${r.category}${r.estimated ? ' (likely, from the engine size)' : ''} Prevailing Quota Premium of about ${money(r.pqp)}: the average for ${monthName(r.months[0])} to ${monthName(r.months[2])}. The real figure is set in the month you renew. A 5-year renewal can only be done once${c.renewed ? ', so check how this car was last renewed' : ''}, and renewing gives up any PARF rebate.</p>`;
+  box.hidden = false;
 }
 
 // COE left, with a warning when it's nearly over, already over, or (renewed) not stated.
@@ -633,9 +654,9 @@ const SECTIONS = [
     { label: 'COE paid', get: (c) => ({ v: c.coePaid, html: money(c.coePaid) }) },
   ]],
   ['Monthly costs', [
-    { label: 'Total cost to own', key: true, best: 'min', get: (c, o) => ({ v: o.totalPerMonth, html: o.totalPerMonth ? money(o.totalPerMonth) + '/mth' : '—', sub: o.totalPerYear ? `${money(o.totalPerYear)} a year` : 'needs price + COE left' }) },
+    { label: 'Total cost to own', key: true, best: 'min', get: (c, o) => ({ v: o.totalPerMonth, html: o.totalPerMonth ? money(o.totalPerMonth) + '/mth' : '—', sub: o.totalPerYear ? `${money(o.totalPerYear)} a year${o.missing.length ? `, without ${o.missing.join(' or ')}` : ''}` : 'needs price + COE left' }) },
     { label: 'Cash out / month', best: 'min', get: (c, o) => ({ v: o.cashOutPerMonth, html: money(o.cashOutPerMonth), sub: 'instalment + running costs' }) },
-    { label: 'Road tax / yr', best: 'min', get: (c, o) => (c.roadTaxStated ? { v: c.roadTaxStated, html: money(c.roadTaxStated), sub: 'as listed' } : { v: o.roadTax?.amount, html: money(o.roadTax?.amount), est: !!o.roadTax, sub: o.roadTax?.basis || 'add engine cc or kW' }) },
+    { label: 'Road tax / yr', best: 'min', get: (c, o) => ({ v: o.roadTax?.amount, html: money(o.roadTax?.amount), est: !!o.roadTax && !o.roadTax.stated, sub: o.roadTax?.basis || 'add engine cc or kW' }) },
     { label: 'Insurance / yr', best: 'min', get: (c, o) => ({ v: o.insurance?.amount, html: money(o.insurance?.amount), est: o.insurance?.estimated, sub: o.insurance?.estimated ? 'rough guide, get a quote' : 'your quote' }) },
     { label: 'Fuel / yr', best: 'min', get: (c, o) => ({ v: o.fuel?.amount, html: money(o.fuel?.amount), est: o.fuel?.estimated, sub: o.fuel?.kmL ? `at ${o.fuel.kmL} km/L` : '' }) },
     { label: 'Maintenance / yr', best: 'min', get: (c, o) => ({ v: o.maintenance.amount, html: money(o.maintenance.amount), est: o.maintenance.estimated, sub: o.maintenance.estimated ? `${o.maintenance.basis}${o.maintenance.underWarranty ? ', likely under warranty' : ''}` : o.maintenance.basis }) },
@@ -958,6 +979,7 @@ function openCar(l) {
       <p class="muted small-text" style="margin-top:6px">Full cost to own, including fuel, parking and depreciation: ${o.totalPerMonth ? money(o.totalPerMonth) + ' a month' : 'add COE left to work out'}. Loan terms come from Compare, under Your assumptions.${b.months && b.months < 84 && (l.coeYearsLeft ?? 99) < 7 ? ` The loan is limited to ${b.months} months because a car loan can’t run past the COE.` : ''}</p>
     </section>` : ''}
     ${coeAdvice(o.coe, l)}
+    <section class="detail-section" id="cs-renew" hidden></section>
     ${(() => {
       const m = o.maintenance;
       if (!m) return '';
@@ -985,6 +1007,7 @@ function openCar(l) {
   $('#cs-open').textContent = l.source === 'manual' ? 'Open link' : `Open on ${sourceLabel(l.source)}`;
   $('#cs-open').hidden = !/^https?:/.test(l.url || '');
   updateCarSheetButton();
+  fillRenewal(l);
   $('#car-sheet').showModal();
 }
 function updateCarSheetButton() {
@@ -1330,15 +1353,6 @@ async function loadSaved() {
     });
   });
   loadMarketDetail();
-}
-
-function ago(t) {
-  const d = Math.round((Date.now() - t) / DAY);
-  if (d < 1) {
-    const h = Math.round((Date.now() - t) / 36e5);
-    return h < 1 ? 'just now' : `${h}h ago`;
-  }
-  return `${d} day${d === 1 ? '' : 's'} ago`;
 }
 
 async function loadMarketDetail(refresh = false) {

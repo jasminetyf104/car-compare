@@ -1,6 +1,6 @@
 // Car Compare: search sgcarmart and Carousell; shortlist cars,
 // compare them side by side, and build up a price history over time.
-// Zero dependencies: needs only Node 18+.  Run: node server.js
+// Zero dependencies: needs only Node 20+.  Run: node server.js
 
 const http = require('http');
 const fs = require('fs');
@@ -46,10 +46,15 @@ function userDir(uid) {
 }
 function readShortlist(uid = 'local') {
   try {
-    return JSON.parse(fs.readFileSync(path.join(userDir(uid), 'shortlist.json'), 'utf8'));
+    return JSON.parse(fs.readFileSync(path.join(userDir(uid), 'shortlist.json'), 'utf8')).map(upToDate);
   } catch {
     return [];
   }
+}
+// "COE left" was true on the day the car was saved. Count it down to today, and redo what depends on it.
+function upToDate(l) {
+  const left = CarCosts.coeLeftNow(l.coeYearsLeft, l.coeAsOf || l.addedAt);
+  return left === l.coeYearsLeft ? l : cleanListing({ ...l, coeYearsLeft: left });
 }
 function writeShortlist(list, uid = 'local') {
   const file = path.join(userDir(uid), 'shortlist.json');
@@ -101,15 +106,15 @@ function readBody(req) {
     req.on('end', () => {
       try {
         resolve(data ? JSON.parse(data) : {});
-      } catch (e) {
-        reject(e);
+      } catch {
+        reject(Object.assign(new Error('That request could not be read.'), { status: 400 }));
       }
     });
     req.on('error', reject);
   });
 }
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.txt': 'text/plain', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 function serveStatic(req, res, pathname) {
   const file = path.normalize(path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname));
@@ -274,6 +279,7 @@ function cleanListing(input) {
     parf: input.parfComputed ? null : toNumber(input.parf),
     regDate: toIsoDate(input.regDate) || input.regDate || null,
     source: input.source || 'manual',
+    coeAsOf: new Date().toISOString(), // the day "COE left" is true for
   };
   delete l.history; // recomputed on every read, never stored
   l.id = l.id || `manual:${Date.now().toString(36)}`;
@@ -310,7 +316,7 @@ async function routeAccounts(req, res, p, user) {
   if (!user) return send(res, 401, { error: 'Please sign in.', signIn: true });
   if (p === '/api/account' && req.method === 'PATCH') return send(res, 200, { user: accounts.publicUser(accounts.updateProfile(user.id, body)) });
   if (p === '/api/password' && req.method === 'POST') {
-    accounts.changePassword(user.id, body.current, body.next);
+    accounts.changePassword(user.id, body.current, body.next, readCookie(req));
     return send(res, 200, { ok: true });
   }
   // admin only from here
@@ -348,7 +354,7 @@ async function route(req, res) {
   // Changes must come from this app's own pages (blocks other sites posting with your cookie).
   if (p.startsWith('/api/') && !['GET', 'HEAD'].includes(req.method)) {
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) return send(res, 403, { error: 'Request from another site was blocked.' });
+    if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) return send(res, 403, { error: 'Request from another site was blocked.' });
   }
 
   const user = ACCOUNTS_ON ? accounts.userForToken(readCookie(req)) : null;
@@ -481,6 +487,10 @@ async function route(req, res) {
       const merged = { ...list[i], ...patch };
       if (!('depreciationComputed' in patch)) merged.depreciationComputed = list[i].depreciationComputed;
       if (!('parfComputed' in patch)) merged.parfComputed = list[i].parfComputed;
+      if (merged.coeAssumed && 'coeYearsLeft' in patch) {
+        if (toNumber(patch.coeYearsLeft) !== list[i].coeYearsLeft) merged.coeAssumed = false; // you've given the real figure
+        else if ('regDate' in patch && patch.regDate !== list[i].regDate) merged.coeYearsLeft = null; // work it out from the new date
+      }
       list[i] = cleanListing(merged);
       writeShortlist(list, uid);
       return send(res, 200, list[i]);
@@ -494,8 +504,9 @@ async function route(req, res) {
 
 const server = http.createServer((req, res) => {
   route(req, res).catch((e) => {
-    console.error(e);
-    send(res, 500, { error: e.message });
+    if (!e.status) console.error(e);
+    if (res.headersSent) return res.end(); // a search already sending results: just stop
+    send(res, e.status || 500, { error: e.message });
   });
 });
 
